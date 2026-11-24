@@ -47,7 +47,12 @@ ME = (PROJECT_ROOT / ".machine").read_text(encoding="utf-8").strip()    # data-l
 R2_RESULTS = os.environ.get("R2_RESULTS", "r2:trimodal-results")
 REMOTE = f"{R2_RESULTS}/{ME}"
 N_PIECES = 8
-EVAL_CPUS = 12          # ponytail: half the 24 cores; training's loader keeps the rest
+# Half the 24 cores; training's loader keeps the rest. Windows has no fork, so
+# every eval worker re-plans its own copy of the predictions: A5's 4.5M rows cost
+# ~6 GB a worker, and twelve of them exhausted the commit limit and killed two
+# training runs (2026-11-24). TRIMODAL_EVAL_CPUS (same name as the DGX lane)
+# lowers it.
+EVAL_CPUS = int(os.environ.get("TRIMODAL_EVAL_CPUS", "12"))
 EVAL_POLL_SECONDS = 30
 
 # The chunked bases each claimed campaign reads (campaigns.sh, field 6).

@@ -152,6 +152,65 @@ def add_event_match_columns(frame: pd.DataFrame, true_col: str, pred_col: str) -
                            for field, column in _match_columns(true_col).items()})
 
 
+BIN_PREFIX = "_bins__"
+_BIN_IOU, _BIN_TRUE_EMPTY, _BIN_PRED_ANY = (f"{BIN_PREFIX}iou", f"{BIN_PREFIX}true_empty",
+                                            f"{BIN_PREFIX}pred_any")
+
+
+def _bin_arrays(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """(truth, predicted) 0/1 bin matrices: the label column if written, else proba >= 0.5."""
+    truth = np.array(frame["y_true_bins"].tolist(), dtype="float64")
+    predicted = np.array(frame["y_pred_label_bins"].tolist(), dtype="float64") \
+        if "y_pred_label_bins" in frame.columns else \
+        (np.array(frame["y_pred_proba_bins"].tolist(), dtype="float64") >= 0.5).astype(float)
+    return truth, predicted
+
+
+def _bin_value_columns(kind: str, width: int) -> list[str]:
+    return [f"{BIN_PREFIX}{kind}_{k}" for k in range(width)]
+
+
+def add_bin_columns(frame: pd.DataFrame) -> pd.DataFrame:
+    """Each row's B3 bin quantities, stored as scalar columns.
+
+    Every B3 metric is a per-row value averaged over rows (IoU, IoU >= t, the
+    no-evidence hit) or AUPRC over the rows' bins laid end to end, and a
+    bootstrap resample only picks rows -- so reading these stored columns gives
+    the same numbers as rebuilding the bin matrices from 1.8M list cells on
+    every resample, which cost ~2.5 s per call on one seed's 600k rows: ~42
+    CPU-hours per 10,000-iteration unit (2026-11-26).
+    """
+    if frame.empty:
+        return frame.assign(**{_BIN_IOU: np.empty(0, dtype="float64"),
+                               _BIN_TRUE_EMPTY: np.empty(0, dtype=bool),
+                               _BIN_PRED_ANY: np.empty(0, dtype=bool)})
+    truth, predicted = _bin_arrays(frame)
+    columns: dict[str, np.ndarray] = {
+        _BIN_IOU: np.array([M.bin_iou(t, p) for t, p in zip(truth, predicted)], dtype="float64"),
+        _BIN_TRUE_EMPTY: ~truth.astype(bool).any(axis=1),
+        _BIN_PRED_ANY: predicted.astype(bool).any(axis=1),
+    }
+    if "y_pred_proba_bins" in frame.columns:
+        # Native dtypes, exactly what `np.array(column.tolist())` hands `M.auprc`.
+        raw_truth = np.array(frame["y_true_bins"].tolist())
+        raw_proba = np.array(frame["y_pred_proba_bins"].tolist())
+        for kind, matrix in (("true", raw_truth), ("proba", raw_proba)):
+            for column, values in zip(_bin_value_columns(kind, matrix.shape[1]), matrix.T):
+                columns[column] = values
+    return frame.assign(**columns)
+
+
+def _with_bin_columns(frame: pd.DataFrame) -> pd.DataFrame:
+    return frame if _BIN_IOU in frame.columns else add_bin_columns(frame)
+
+
+def _bin_matrix(frame: pd.DataFrame, kind: str) -> np.ndarray:
+    prefix = f"{BIN_PREFIX}{kind}_"                   # not `_bins__true_empty`
+    width = sum(1 for column in frame.columns
+                if column.startswith(prefix) and column[len(prefix):].isdigit())
+    return frame[_bin_value_columns(kind, width)].to_numpy()
+
+
 def with_counts_path(metric_fn: Callable[[pd.DataFrame], float],
                      build: Callable[[pd.DataFrame], Callable[[np.ndarray], float] | None]
                      ) -> Callable[[pd.DataFrame], float]:
@@ -333,21 +392,32 @@ def head_metric_fns(spec, head) -> dict[str, Callable[[pd.DataFrame], float]]:
         }
 
     if head.kind == "bins":
-        def _arrays(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-            truth = np.array(frame["y_true_bins"].tolist(), dtype="float64")
-            predicted = np.array(frame["y_pred_label_bins"].tolist(), dtype="float64") \
-                if "y_pred_label_bins" in frame.columns else \
-                (np.array(frame["y_pred_proba_bins"].tolist(), dtype="float64") >= 0.5).astype(float)
-            return truth, predicted
+        # Same arithmetic as M.miou / recall_at_iou / no_evidence_accuracy, read
+        # from the per-row columns `add_bin_columns` stores (see its docstring).
+        def _ious(frame: pd.DataFrame) -> np.ndarray:
+            return _with_bin_columns(frame)[_BIN_IOU].to_numpy(dtype="float64")
+
+        def _recall(threshold: float) -> Callable[[pd.DataFrame], float]:
+            return lambda f: float(np.mean(_ious(f) >= threshold))
+
+        def _no_evidence(frame: pd.DataFrame) -> float:
+            stored = _with_bin_columns(frame)
+            empty = stored[_BIN_TRUE_EMPTY].to_numpy(dtype=bool)
+            if not empty.any():
+                return float("nan")
+            return float(np.mean(~stored[_BIN_PRED_ANY].to_numpy(dtype=bool)[empty]))
+
+        def _bin_auprc(frame: pd.DataFrame) -> float:
+            stored = _with_bin_columns(frame)
+            return M.auprc(_bin_matrix(stored, "true").ravel(),
+                           _bin_matrix(stored, "proba").ravel())
 
         return {
-            "mIoU": lambda f: M.miou(*_arrays(f)),
-            "recall_at_iou_0.3": lambda f: M.recall_at_iou(*_arrays(f), 0.3),
-            "recall_at_iou_0.5": lambda f: M.recall_at_iou(*_arrays(f), 0.5),
-            "no_evidence_accuracy": lambda f: M.no_evidence_accuracy(*_arrays(f)),
-            "bin_auprc": lambda f: M.auprc(
-                np.array(f["y_true_bins"].tolist()).ravel(),
-                np.array(f["y_pred_proba_bins"].tolist()).ravel()),
+            "mIoU": lambda f: float(np.mean(_ious(f))),
+            "recall_at_iou_0.3": _recall(0.3),
+            "recall_at_iou_0.5": _recall(0.5),
+            "no_evidence_accuracy": _no_evidence,
+            "bin_auprc": _bin_auprc,
         }
 
     if head.kind == "span":
@@ -473,9 +543,15 @@ def unit_columns(head, metric_fn, frame: pd.DataFrame, group_key: str) -> list[s
     frame's, so a metric reading some other column falls back instead of
     changing a number.
     """
-    if head.kind not in _NAMED_COLUMN_KINDS or frame.empty:
+    if frame.empty:
         return None
-    keep = [c for c in frame.columns if head.name in c or c in ("subject_id", group_key)]
+    if head.kind == "bins":
+        keep = [c for c in frame.columns
+                if c.startswith(BIN_PREFIX) or c in ("subject_id", group_key)]
+    elif head.kind in _NAMED_COLUMN_KINDS:
+        keep = [c for c in frame.columns if head.name in c or c in ("subject_id", group_key)]
+    else:
+        return None
     try:
         narrow = frame[keep]
         full_value, narrow_value = metric_fn(frame), metric_fn(narrow)
@@ -636,6 +712,9 @@ def plan_units(task: str, arch_tier: str, dev: bool, seeds: list[int] | None,
             per_seed = {s: add_event_match_columns(f, true_col, pred_col)
                         if true_col in f and pred_col in f else f
                         for s, f in per_seed.items()}
+    if any(head.kind == "bins" for head in spec.heads):
+        per_seed = {s: add_bin_columns(f) if "y_true_bins" in f else f
+                    for s, f in per_seed.items()}
     pooled = pooled_across_seeds(list(per_seed.values()))
 
     first = next(iter(per_seed.values()))

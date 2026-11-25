@@ -159,6 +159,43 @@ def test_resampled_average_precision_equals_auprc_of_resample() -> None:
     assert not ev.M.ResampledAveragePrecision(np.full(n, 2), score, eligible).usable
 
 
+def test_stored_bin_columns_equal_rebuilding() -> None:
+    """B3 metrics read per-row bin columns stored once; a resample must score the
+    same as rebuilding the bin matrices: duplicates, all-negative rows, and a
+    frame with no all-negative row (no_evidence_accuracy -> NaN)."""
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(3)
+    n, width = 300, 10
+    truth = (rng.random((n, width)) < 0.2).astype("int64")
+    truth[:40] = 0                                                # "nothing here" rows
+    proba = rng.random((n, width)).astype("float32")
+    proba[:10] = 0.1                                              # correct empty predictions
+    frame = pd.DataFrame({"y_true_bins": list(truth), "y_pred_proba_bins": list(proba)})
+    stored = ev.add_bin_columns(frame)
+    head = type("Head", (), {"kind": "bins", "name": "bins"})()
+    fns = ev.head_metric_fns(None, head)
+
+    def rebuilt(f: "pd.DataFrame") -> dict[str, float]:
+        t, p = ev._bin_arrays(f)
+        return {"mIoU": ev.M.miou(t, p),
+                "recall_at_iou_0.3": ev.M.recall_at_iou(t, p, 0.3),
+                "recall_at_iou_0.5": ev.M.recall_at_iou(t, p, 0.5),
+                "no_evidence_accuracy": ev.M.no_evidence_accuracy(t, p),
+                "bin_auprc": ev.M.auprc(np.array(f["y_true_bins"].tolist()).ravel(),
+                                        np.array(f["y_pred_proba_bins"].tolist()).ravel())}
+
+    for rows in (rng.integers(0, n, n), rng.integers(40, n, n)):  # 2nd: no empty-truth rows
+        expected = rebuilt(frame.take(rows))
+        for metric, value in expected.items():
+            got = fns[metric](stored.take(rows))
+            assert got == value or (np.isnan(got) and np.isnan(value)), (metric, got, value)
+            assert fns[metric](frame.take(rows)) == value or np.isnan(value), f"{metric} (unstored)"
+    keep = ev.unit_columns(head, fns["mIoU"], stored, "sqi_tier")
+    assert keep is not None and "y_true_bins" not in keep, "bins units must drop the list columns"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for test in tests:

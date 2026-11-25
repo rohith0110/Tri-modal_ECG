@@ -211,15 +211,15 @@ def _bin_matrix(frame: pd.DataFrame, kind: str) -> np.ndarray:
     return frame[_bin_value_columns(kind, width)].to_numpy()
 
 
-def with_counts_path(metric_fn: Callable[[pd.DataFrame], float],
-                     build: Callable[[pd.DataFrame], Callable[[np.ndarray], float] | None]
-                     ) -> Callable[[pd.DataFrame], float]:
+def with_rows_path(metric_fn: Callable[[pd.DataFrame], float],
+                   build: Callable[[pd.DataFrame], Callable[[np.ndarray], float] | None]
+                   ) -> Callable[[pd.DataFrame], float]:
     """Give ``metric_fn`` an ``on_rows(frame, rows)`` that the bootstrap can call.
 
-    ``build(frame)`` prepares a function of per-row draw counts that returns
-    ``metric_fn(frame.take(rows))`` without materialising the resample (or
-    None when the shortcut does not apply, e.g. non-0/1 labels). The bootstrap
-    checks the two against each other on its first replicate.
+    ``build(frame)`` prepares a function of the resampled row indices that
+    returns ``metric_fn(frame.take(rows))`` without materialising the resampled
+    frame (or None when the shortcut does not apply, e.g. non-0/1 labels). The
+    bootstrap checks the two against each other on its first replicate.
     """
     prepared: dict[str, Any] = {}
 
@@ -230,10 +230,23 @@ def with_counts_path(metric_fn: Callable[[pd.DataFrame], float],
         value = prepared["value"]
         if value is None:
             return float(metric_fn(frame.take(rows)))
-        return value(np.bincount(rows, minlength=len(frame)))
+        return value(rows)
 
     metric_fn.on_rows = on_rows
     return metric_fn
+
+
+def with_counts_path(metric_fn: Callable[[pd.DataFrame], float],
+                     build: Callable[[pd.DataFrame], Callable[[np.ndarray], float] | None]
+                     ) -> Callable[[pd.DataFrame], float]:
+    """`with_rows_path` for a ``build`` whose function takes per-row draw counts."""
+    def by_rows(frame: pd.DataFrame) -> Callable[[np.ndarray], float] | None:
+        value = build(frame)
+        if value is None:
+            return None
+        return lambda rows: value(np.bincount(rows, minlength=len(frame)))
+
+    return with_rows_path(metric_fn, by_rows)
 
 
 def head_metric_fns(spec, head) -> dict[str, Callable[[pd.DataFrame], float]]:
@@ -394,30 +407,70 @@ def head_metric_fns(spec, head) -> dict[str, Callable[[pd.DataFrame], float]]:
     if head.kind == "bins":
         # Same arithmetic as M.miou / recall_at_iou / no_evidence_accuracy, read
         # from the per-row columns `add_bin_columns` stores (see its docstring).
+        # The `on_rows` paths index the stored arrays with the resampled rows --
+        # the very values, in the very order, that `frame.take(rows)` would hold.
         def _ious(frame: pd.DataFrame) -> np.ndarray:
             return _with_bin_columns(frame)[_BIN_IOU].to_numpy(dtype="float64")
 
-        def _recall(threshold: float) -> Callable[[pd.DataFrame], float]:
-            return lambda f: float(np.mean(_ious(f) >= threshold))
+        def _miou_of(ious: np.ndarray) -> float:
+            return float(np.mean(ious))
 
-        def _no_evidence(frame: pd.DataFrame) -> float:
-            stored = _with_bin_columns(frame)
-            empty = stored[_BIN_TRUE_EMPTY].to_numpy(dtype=bool)
+        def _miou(frame: pd.DataFrame) -> float:
+            return _miou_of(_ious(frame))
+
+        def _miou_on_rows(frame: pd.DataFrame) -> Callable[[np.ndarray], float]:
+            ious = _ious(frame)
+            return lambda rows: _miou_of(ious[rows])
+
+        def _recall(threshold: float) -> Callable[[pd.DataFrame], float]:
+            def _fn(frame: pd.DataFrame) -> float:
+                return float(np.mean(_ious(frame) >= threshold))
+
+            def _on_rows(frame: pd.DataFrame) -> Callable[[np.ndarray], float]:
+                hits = _ious(frame) >= threshold
+                return lambda rows: float(np.mean(hits[rows]))
+
+            return with_rows_path(_fn, _on_rows)
+
+        def _no_evidence_of(empty: np.ndarray, pred_any: np.ndarray) -> float:
             if not empty.any():
                 return float("nan")
-            return float(np.mean(~stored[_BIN_PRED_ANY].to_numpy(dtype=bool)[empty]))
+            return float(np.mean(~pred_any[empty]))
+
+        def _evidence_flags(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+            stored = _with_bin_columns(frame)
+            return (stored[_BIN_TRUE_EMPTY].to_numpy(dtype=bool),
+                    stored[_BIN_PRED_ANY].to_numpy(dtype=bool))
+
+        def _no_evidence(frame: pd.DataFrame) -> float:
+            return _no_evidence_of(*_evidence_flags(frame))
+
+        def _no_evidence_on_rows(frame: pd.DataFrame) -> Callable[[np.ndarray], float]:
+            empty, pred_any = _evidence_flags(frame)
+            return lambda rows: _no_evidence_of(empty[rows], pred_any[rows])
 
         def _bin_auprc(frame: pd.DataFrame) -> float:
             stored = _with_bin_columns(frame)
             return M.auprc(_bin_matrix(stored, "true").ravel(),
                            _bin_matrix(stored, "proba").ravel())
 
+        def _bin_auprc_on_counts(frame: pd.DataFrame) -> Callable[[np.ndarray], float] | None:
+            stored = _with_bin_columns(frame)
+            truth, proba = _bin_matrix(stored, "true"), _bin_matrix(stored, "proba")
+            width = truth.shape[1]
+            curve = M.ResampledAveragePrecision(truth.ravel(), proba.ravel(),
+                                                np.ones(truth.size, dtype=bool))
+            if not curve.usable or width == 0:
+                return None
+            # Each drawn row contributes all of its bins, laid out row-major.
+            return lambda counts: curve.value(np.repeat(counts, width))
+
         return {
-            "mIoU": lambda f: float(np.mean(_ious(f))),
+            "mIoU": with_rows_path(_miou, _miou_on_rows),
             "recall_at_iou_0.3": _recall(0.3),
             "recall_at_iou_0.5": _recall(0.5),
-            "no_evidence_accuracy": _no_evidence,
-            "bin_auprc": _bin_auprc,
+            "no_evidence_accuracy": with_rows_path(_no_evidence, _no_evidence_on_rows),
+            "bin_auprc": with_counts_path(_bin_auprc, _bin_auprc_on_counts),
         }
 
     if head.kind == "span":

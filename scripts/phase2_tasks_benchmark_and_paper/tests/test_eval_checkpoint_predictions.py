@@ -191,6 +191,8 @@ def test_stored_bin_columns_equal_rebuilding() -> None:
         for metric, value in expected.items():
             got = fns[metric](stored.take(rows))
             assert got == value or (np.isnan(got) and np.isnan(value)), (metric, got, value)
+            fast = fns[metric].on_rows(stored, rows)               # bootstrap's no-copy path
+            assert fast == value or (np.isnan(fast) and np.isnan(value)), (metric, fast, value)
             assert fns[metric](frame.take(rows)) == value or np.isnan(value), f"{metric} (unstored)"
     keep = ev.unit_columns(head, fns["mIoU"], stored, "sqi_tier")
     assert keep is not None and "y_true_bins" not in keep, "bins units must drop the list columns"

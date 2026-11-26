@@ -198,6 +198,30 @@ def test_stored_bin_columns_equal_rebuilding() -> None:
     assert keep is not None and "y_true_bins" not in keep, "bins units must drop the list columns"
 
 
+def test_binary_row_paths_equal_resampled_frame() -> None:
+    """Binary auroc/f1/ece/brier indexed by row == the same metric on frame.take(rows):
+    invalid rows (with NaN scores), duplicates, and a one-class resample (NaN)."""
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(4)
+    n = 500
+    frame = pd.DataFrame({"y_true_m": rng.integers(0, 2, n),
+                          "y_pred_proba_m": rng.random(n).astype("float32"),
+                          "valid_m": rng.random(n) > 0.15})
+    frame["y_pred_label_m"] = (frame["y_pred_proba_m"] >= 0.4).astype("int64")
+    frame.loc[:4, "y_pred_proba_m"] = np.nan                     # unscored rows are invalid
+    frame.loc[:4, "valid_m"] = False
+    head = type("Head", (), {"kind": "binary", "name": "m"})()
+    fns = ev.head_metric_fns(None, head)
+    negatives = np.flatnonzero(frame["y_true_m"].to_numpy() == 0)
+    for rows in (rng.integers(0, n, n), rng.choice(negatives, 200)):
+        for metric in ("auroc", "f1_at_val_threshold", "ece", "brier"):
+            expected = fns[metric](frame.take(rows))
+            got = fns[metric].on_rows(frame, rows)
+            assert got == expected or (np.isnan(got) and np.isnan(expected)), (metric, got, expected)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for test in tests:

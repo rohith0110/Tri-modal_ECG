@@ -268,36 +268,53 @@ def head_metric_fns(spec, head) -> dict[str, Callable[[pd.DataFrame], float]]:
                 frame[f"valid_{name}"].to_numpy(dtype=bool))
             return curve.value if curve.usable else None
 
-        fns = {
-            "auprc": with_counts_path(_auprc, _auprc_on_counts),
-            "auroc": lambda f: M.auroc(_valid(f)[f"y_true_{name}"], _valid(f)[f"y_pred_proba_{name}"]),
-        }
-        def _f1(frame: pd.DataFrame) -> float:
+        label_column = f"y_pred_label_{name}"
+        Arrays = tuple[np.ndarray, np.ndarray, np.ndarray | None]
+
+        def _arrays(frame: pd.DataFrame) -> Arrays:
+            """(truth, proba, label-or-None) over the head's valid rows, in frame order."""
             part = _valid(frame)
-            if f"y_pred_label_{name}" not in part.columns or part.empty:
+            label = part[label_column].to_numpy() if label_column in part.columns else None
+            return (part[f"y_true_{name}"].to_numpy(),
+                    part[f"y_pred_proba_{name}"].to_numpy(), label)
+
+        def _rows_path(compute: Callable[[np.ndarray, np.ndarray, np.ndarray | None], float]
+                       ) -> Callable[[pd.DataFrame], float]:
+            """``compute`` over the valid rows, plus an `on_rows` that indexes the
+            columns with the resampled rows instead of copying the frame (~1.8 s
+            per resample of B4's 4.5M pooled rows) -- the same values, in the
+            same order, that `frame.take(rows)` would hold."""
+            def _build(frame: pd.DataFrame) -> Callable[[np.ndarray], float]:
+                valid = frame[f"valid_{name}"].to_numpy(dtype=bool)
+                truth = frame[f"y_true_{name}"].to_numpy()
+                proba = frame[f"y_pred_proba_{name}"].to_numpy()
+                label = frame[label_column].to_numpy() if label_column in frame.columns else None
+
+                def _value(rows: np.ndarray) -> float:
+                    picked = rows[valid[rows]]
+                    return compute(truth[picked], proba[picked],
+                                   None if label is None else label[picked])
+                return _value
+
+            return with_rows_path(lambda frame: compute(*_arrays(frame)), _build)
+
+        def _f1(truth: np.ndarray, _proba: np.ndarray, label: np.ndarray | None) -> float:
+            if label is None or truth.size == 0:
                 return float("nan")
             from sklearn.metrics import f1_score
 
-            truth = part[f"y_true_{name}"].to_numpy()
             if len(np.unique(truth)) < 2:
                 return float("nan")
-            return float(f1_score(truth, part[f"y_pred_label_{name}"].to_numpy(),
-                                  zero_division=0))
+            return float(f1_score(truth, label, zero_division=0))
 
-        fns["f1_at_val_threshold"] = _f1
-
-        def _ece(frame: pd.DataFrame) -> float:
-            part = _valid(frame)
-            return M.expected_calibration_error(part[f"y_true_{name}"],
-                                                part[f"y_pred_proba_{name}"])
-
-        def _brier(frame: pd.DataFrame) -> float:
-            part = _valid(frame)
-            return M.brier(part[f"y_true_{name}"], part[f"y_pred_proba_{name}"])
-
-        fns["ece"] = _ece
-        fns["brier"] = _brier
-        return fns
+        return {
+            "auprc": with_counts_path(_auprc, _auprc_on_counts),
+            "auroc": _rows_path(lambda truth, proba, _label: M.auroc(truth, proba)),
+            "f1_at_val_threshold": _rows_path(_f1),
+            "ece": _rows_path(lambda truth, proba, _label:
+                              M.expected_calibration_error(truth, proba)),
+            "brier": _rows_path(lambda truth, proba, _label: M.brier(truth, proba)),
+        }
 
     if head.kind == "multiclass":
         classes = list(head.classes)

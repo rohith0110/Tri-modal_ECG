@@ -13,9 +13,11 @@ kill a Phase 2 run:
 
 Both are survived by the same three mechanisms:
 
-1. ``checkpoint_last.pt`` is written **atomically** (temp file + ``os.replace``)
-   every ``--checkpoint-minutes`` minutes as well as at every epoch boundary, so
-   a power cut costs minutes, never an epoch, and can never leave a torn file.
+1. ``checkpoint_last.pt`` is written **atomically** (temp file, fsync, then
+   ``os.replace``) every ``--checkpoint-minutes`` minutes as well as at every
+   epoch boundary, so a power cut costs minutes, never an epoch, and leaves no
+   torn file. (Before the fsync a cut could persist the rename ahead of the
+   data; a file torn that way is set aside on resume and the run starts over.)
    §8.1 requires exactly this ("written every N minutes, not only per epoch").
 2. The checkpoint stores ``epoch`` **and** ``batch_in_epoch`` alongside the RNG
    states, and the epoch's batch order is a pure function of (seed, epoch), so
@@ -377,7 +379,18 @@ class Trainer:
     def try_resume(self) -> bool:
         if not self.last_path.exists():
             return False
-        payload = torch.load(self.last_path, map_location=self.device, weights_only=False)
+        try:
+            payload = torch.load(self.last_path, map_location=self.device, weights_only=False)
+        except (RuntimeError, EOFError) as error:
+            # A torn checkpoint (power cut before atomic writes were fsynced)
+            # cannot be resumed from; keep it for inspection and start over.
+            torn = self.last_path.with_suffix(".pt.torn")
+            bc.atomic_replace(self.last_path, torn)
+            if self.log_path.exists():                 # its epochs belong to the lost run
+                bc.atomic_replace(self.log_path, self.log_path.with_suffix(".jsonl.torn"))
+            self.log.warning("%s unreadable (%s); moved to %s, training from scratch",
+                             self.last_path.name, error, torn.name)
+            return False
         self.model.load_state_dict(payload["model_state_dict"])
         self.optimizer.load_state_dict(payload["optimizer_state_dict"])
         self.scheduler.load_state_dict(payload["scheduler_state_dict"])

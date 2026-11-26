@@ -92,7 +92,13 @@ def atomic_replace(tmp: Path, final: Path, attempts: int = 12) -> None:
     milliseconds by the AV scanner or the search indexer, and ``os.replace``
     then fails with ``PermissionError: [WinError 5]``. Losing a nine-hour run's
     final state write to that is not acceptable, so retry before giving up.
+
+    ``tmp`` is flushed to disk first: without it a power cut can persist the
+    rename before the data, leaving ``final`` a truncated file. That is what
+    happened to a training checkpoint on 2026-11-26 (unreadable zip on resume).
     """
+    with open(tmp, "r+b") as handle:
+        os.fsync(handle.fileno())
     delay = 0.1
     for attempt in range(attempts):
         try:

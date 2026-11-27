@@ -4,7 +4,26 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-11-19 ~15:50 IST (session 28, `data-laptop`)
+- **Last updated:** 2026-11-27 ~20:55 IST (session 28 continued, `data-laptop`)
+- **2026-11-27 STATUS (`data-laptop`): all 60 training runs of campaigns 5, 6
+  and 9 are done and verified in `r2:trimodal-results/data-laptop/model_runs/`
+  (claims `data-laptop done`). Evals: campaigns 5/6 (preprocessed tier) 10/10
+  done and pushed; campaign 9 (raw tier) 3/10 done (A2, A1, A4), A3 running,
+  then A6, A5, B1, B3, B4, B5.**
+  - **Runner:** `TRIMODAL_EVAL_CPUS=12 run_campaign_local.py 5 6 9`, detached;
+    current log `outputs/local_campaigns/runner.stdout.log.12` (earlier:
+    `.16`, `.new`, plain). Re-running resumes; evals resume from
+    `outputs/results/.eval_checkpoints/<task>__<tier>.jsonl`.
+  - **Eval memory on Windows:** spawned workers each hold their own copy of
+    the predictions (no fork). A3 raw: ~4 GB/worker and growing over a long
+    run; A5/B4 raw (4.5M rows): ~7 GB/worker. The commit limit is ~107 GB, so
+    keep A3/A5/B4 at 12 workers; 16-20 is fine for the small tasks. Running
+    out of commit killed two training runs on 11-24 (`5cc4acd`).
+  - **Two power cuts** (11-26 10:11, 11-27 06:43). Nothing lost except one
+    torn `checkpoint_last.pt` (B4 raw seed 123, retrained); `f5f3b0f` now
+    fsyncs before the atomic rename and sets a torn checkpoint aside.
+  - **Still open:** `merge_acct2_results.py --prefix data-laptop --apply`
+    (with `R2_RESULTS_ROOT=r2:trimodal-results`) once the last eval is pushed.
 - **SESSION 28 (2026-11-19, `data-laptop`): campaigns 5, 6 and 9 run on THIS
   PC (decision 26).** The data-laptop is now an RTX 4080 SUPER 16 GB, Core
   Ultra 7 270K (24 cores), 32 GB RAM; C: 394 GB, D: 303 GB free.
@@ -4400,3 +4419,22 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
 - 2026-11-20: campaign 5 complete at 02:30 IST. `31_eval.py` now parallelises
   on Windows (spawned workers re-plan via `plan_units`; rows identical to the
   serial path). Runner restarted detached at 03:21 with `5 6 9`.
+- 2026-11-20 to 11-27: training finished (campaign 6 on 11-24, campaign 9
+  on 11-26 22:03; 60/60 runs in R2). Eval speed-ups, all checked
+  byte-identical against the old code on real units: A4 stored matches
+  (`ca92780`), per-head column narrowing (`6511071`), AUPRC from draw counts
+  (`7524705`), B3 stored bin columns and row-index resampling (`f779a2a`,
+  `590ca40`; B3 eval ~6 days -> 2.5 h), binary metrics by row index
+  (`dd14c9d`; B4 ~30 h -> ~13 h).
+- 11-24: twelve eval workers on A5 exhausted the Windows commit limit and
+  killed two training runs (DataLoader worker died, ArrayMemoryError).
+  `TRIMODAL_EVAL_CPUS` now sets the worker count (`5cc4acd`).
+- 11-25: B3 raw seed 42 hit a one-off "CUDA error: unknown error"; it resumed
+  from its checkpoint and finished.
+- 11-26/27: power cuts at 10:11 and 06:43. B4 raw seed 123's
+  `checkpoint_last.pt` was truncated and would not load, so `atomic_replace`
+  now fsyncs first and `Trainer.try_resume` moves a torn checkpoint to
+  `.pt.torn` and retrains (`f5f3b0f`, `tests/test_checkpoint_recovery.py`).
+- 11-27: A3 raw eval at 20 workers ran commit free down to 14.7 GB, then at
+  16 workers to 13.6 GB; relaunched at 12. Campaign 9 raw evals done: A2, A1,
+  A4.

@@ -97,10 +97,14 @@ starting cold reads this first, works, then updates it before the session ends.
   - **GitHub:** the repo can be fetched without credentials, so DGX pulls work
     with an expired token. The user is replacing the token in account 1's
     `~/.git-credentials-trimodal`. Is the repo meant to be public?
-  - **Next check:** 44620 and 44629 were still staging at 02:11. Confirm both
-    log `resumed from checkpoint_last.pt` and advance (A5 fusion_12lead 123,
-    epoch 4; A5 `lead2_scanlike` 123, epoch 4). Compare 44620's it/s with 4.36:
-    it reads its home over NFS from dgxb. Then check the first campaign 2 run.
+  - **Both chains are confirmed training (02:38).** 44629 resumed at epoch 4
+    batch 33910, ~2.4 it/s. 44620 resumed at epoch 4 batch 162464, ~4.0 it/s
+    on dgxb (NFS home) against 4.36 on dgxa, even with 7 workers; its one piece
+    swap took ~8 min (3-5 min on dgxa). So dgxb costs some speed and the extra
+    workers gave fusion no visible gain. Left running: both of dgxa's 4g slices
+    are busy. Follow-on links are not pinned to a node.
+  - **Next check:** 44620's full epoch time (was 17.7 h), 44629 for OOM at 20G,
+    and the first campaign 2 run with 7 workers.
 - **2026-11-27 STATUS (`data-laptop`): all 60 training runs of campaigns 5, 6
   and 9 are done and verified in `r2:trimodal-results/data-laptop/model_runs/`
   (claims `data-laptop done`). Evals: campaigns 5/6 (preprocessed tier) 10/10

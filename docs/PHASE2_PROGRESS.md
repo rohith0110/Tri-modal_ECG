@@ -4,7 +4,71 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-11-27 ~20:55 IST (session 28 continued, `data-laptop`)
+- **Last updated:** 2026-11-29 ~02:15 IST (session 29, `campus-laptop`, DGX)
+- **SESSION 29 (2026-11-29, `campus-laptop`): the DGX was idle; accounts 1 and
+  2 restarted; account 3 is waiting on the user.** All four DGX checkouts are
+  at `f2c64b2`. **R2: 234 / 312 runs.** Done: 1, 4, 5, 6, 7, 9. Others: 2 9/15,
+  3 9/15, 8 4/15, 10 9/15, 12 0/18, 13 0/15, 15 10/15; 11/14 (12 runs) are last.
+  - **Why it was idle.** At 11-20 22:47:06 root cancelled 125 PENDING jobs of
+    17 users, including all our follow-on links, the Q18 re-runs and the queued
+    evals. Chains 33740 (account 1) and 39989 (account 2) ran to their 7-day
+    limit (11-26 16:08, 11-27 00:16) with nothing behind them.
+  - **Account 3: DO NOT submit GPU jobs until the user has agreed it with the
+    account's owner.** Their 2-GPU job 43259 waited on `AssocGrpGRES` from
+    11-24. Root cancelled only our chain B (40027) on 11-26 10:35:14 and 43259
+    started 5 s later (it may run to 12-03). That root did it to free the GPU
+    is inferred, not stated. 40027's trainer had stopped on a signal 15 on
+    11-21 12:52 (sender unknown; it had slowed to 500 s/it) and the job then
+    logged nothing for 5 days while it held a GPU. The cause is not found.
+    Campaigns 3, 12 and 13 are claimed by account 3, so nothing is training
+    them. Checkpoints are kept: A5 fusion_lead2 123, B4 fusion_lead2 42
+    (chain A); A5 and B4 `lead2_clean` 42, A1 fusion_lead2 42 (chain B).
+    Evals still open there: A3 `image_resnet50_lead2_clean`,
+    `multimodal_fusion_12lead`, `multimodal_fusion_notext_12lead`.
+  - **Q18 retrain status.** Fixed rows finished: A5 `multimodal_fusion_12lead`
+    42 and A5 `image_resnet50_lead2_scanlike` 42 only. Of the 16 archived
+    runs, the 12 in campaigns 2 and 10 are queued again (below); the other 4
+    (campaigns 3 and 13) wait on account 3. The fixed-row scan-like run's
+    val AUPRC is flat at ~0.286, so the image-only result stays weak.
+  - **Account 1 jobs:** chain **44620** (RUNNING, dgxb, campaign 8)
+    -> 44621 -> 44622 -> 44623. Evals 44624-44627 RUNNING (6 CPUs each: A5
+    `text_bioclinicalbert`, B4 `text_tfidf`, B4 `text_bioclinicalbert`, A3
+    `image_resnet50_12lead_scanlike`), then extras backfill 44628.
+  - **Account 2 jobs:** campaign 15 chain **44629** (RUNNING, dgxa)
+    -> 44630 -> 44631, then Q18 campaign 2 44632 -> 44633, Q18 campaign 10
+    44634 -> 44635, then shared list 44636. 23 evals 44637-44659 in 5 lanes
+    (Nice=1000, 4 CPUs). The Q18 jobs run `~/q18_rerun.sh` (account 2 home),
+    which pushes and evicts first: campaign 15's data would otherwise trip the
+    quota gate.
+  - **Speed-ups.** (1) `f2c64b2`: loader workers = job CPUs - 1 (7) for
+    non-augmented configs. Batches and main RNG state are identical at 4/7/11
+    workers on a synthetic dataset (job 44601). **The 10 `*_scanlike` configs
+    stay at 4:** their augmentation draws from each worker's RNG. The training
+    speed-up is NOT measured yet; fusion used only ~2.4 cores, so expect
+    little there. (2) The data-laptop's eval and HDF5 read speed-ups are now
+    deployed. (3) 44629's memory was cut from 64G to 20G (last run's MaxRSS
+    was 10.8G). It started at once on dgxa, against an estimated 12-01. Watch
+    for OOM. Its follow-on links still ask for 64G.
+  - **`sbatch --test-only` was wrong here:** it said 12-02, and 44620 started
+    at once.
+  - **ETA (measured epochs; a range because of early stopping).** 15 ~12-11;
+    Q18 2 ~12-22; Q18 10 ~early Jan. **Campaign 8: mid-March to early May
+    2027** (17.7 h/epoch; seed 42 ran all 20 epochs = ~14.7 days/run; 11 runs
+    left on one GPU). Campaign 13 (12 large + 3 B5 runs) is ~90-145 GPU-days:
+    ~March-May if account 3 restarts in early December, later otherwise.
+    Then 11/14.
+    This replaces the old "~Feb 2027" and "5-7 days per run". **Biggest lever:
+    the data-laptop's GPU has no campaign left**; offer it 3, 12 or 13 after
+    a 16 GB VRAM check and a claim handover (proposal, user to decide).
+  - **data-laptop evals in R2:** preprocessed 10/10, raw 6/10 (A1-A6). Left:
+    B1, B3, B4, B5, then the `data-laptop` merge.
+  - **GitHub:** the repo can be fetched without credentials, so DGX pulls work
+    with an expired token. The user is replacing the token in account 1's
+    `~/.git-credentials-trimodal`. Is the repo meant to be public?
+  - **Next check:** 44620 and 44629 were still staging at 02:11. Confirm both
+    log `resumed from checkpoint_last.pt` and advance (A5 fusion_12lead 123,
+    epoch 4; A5 `lead2_scanlike` 123, epoch 4). Compare 44620's it/s with 4.36:
+    it reads its home over NFS from dgxb. Then check the first campaign 2 run.
 - **2026-11-27 STATUS (`data-laptop`): all 60 training runs of campaigns 5, 6
   and 9 are done and verified in `r2:trimodal-results/data-laptop/model_runs/`
   (claims `data-laptop done`). Evals: campaigns 5/6 (preprocessed tier) 10/10
@@ -4438,3 +4502,14 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
 - 11-27: A3 raw eval at 20 workers ran commit free down to 14.7 GB, then at
   16 workers to 13.6 GB; relaunched at 12. Campaign 9 raw evals done: A2, A1,
   A4.
+
+### Session 29 — 2026-11-29 — `campus-laptop`: idle DGX restarted, loader workers
+
+- Found no jobs of ours on any account (root's purge of pending jobs on 11-20,
+  then the 7-day limits). Pulled all four checkouts, resubmitted accounts 1
+  and 2 (44620-44628, 44629-44659), and put the 12 Q18 re-runs of campaigns 2
+  and 10 back in the queue.
+- Submitted nothing on account 3: root cancelled 40027 just before the account
+  owner's 2-GPU job started. The user has to agree GPU use with the owner.
+- `f2c64b2`: loader workers follow the job's CPUs; augmented tiers stay at 4.
+- ETA recomputed from measured epochs; campaigns 8 and 13 set the end date.

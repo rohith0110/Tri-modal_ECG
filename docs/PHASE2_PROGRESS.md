@@ -5,6 +5,32 @@ starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
 - **Last updated:** 2026-11-29 ~02:15 IST (session 29, `campus-laptop`, DGX)
+- **DATA-LAPTOP TODO: campaign 13 is yours (decision 27, user delegated it on
+  2026-11-29). Claim 13 = `data-laptop running`; no training has started.**
+  1. `git pull --ff-only origin main`. Keep the raw evals (B1, B3, B4, B5)
+     running, and start 13 only when that runner has finished: B4 raw takes ~7
+     GB per worker, and running out of commit has killed training before.
+  2. Download ~60 GiB (check free space first; this can run now):
+     `rclone copy r2:trimodal-data/chunks/<b> data/processed/<b>` for `<b>` =
+     `images_clean_lead2` and `images_scanlike_lead2`; then
+     `rclone copy r2:trimodal-data/<d> data/processed` for `<d>` =
+     `images_clean_lead2_valtest`, `images_scanlike_lead2_valtest`,
+     `signals_lead2_preprocessed`, `text`. Run `rclone check --one-way` on each.
+     Confirm the local A5/B4 task parquets are the Q18-fixed ones.
+  3. Restore the two checkpoints (R2 copy verified, 6 files, 0 differences):
+     `rclone copy r2:trimodal-results/handover/campaign_13/model_runs
+     outputs/model_runs`, then `rclone check --one-way` the same paths. **Do
+     this once, before the first start:** repeating it later would overwrite
+     newer checkpoints. A5 `multimodal_fusion_lead2` 123 has 14/20 epochs done;
+     B4 42 has not finished an epoch. Their pickles hold no Linux paths, but a
+     resume on Windows is untested. If one fails to load, STOP: `try_resume`
+     moves an unreadable file to `.pt.torn` and trains from scratch.
+  4. `run_campaign_local.py --check 13` must show claim `data-laptop` and 0
+     missing. Then start `run_campaign_local.py 13` detached.
+  5. **Check early:** the log says `resumed from checkpoint_last.pt: epoch 14`
+     (0-based). Compare the epoch time with ~14 h on account 3's 4g slice, and
+     write the epoch time and `peak_gpu_gb` here. If it is slower than 14 h,
+     reconsider the move. 13 has 15 runs and none is finished.
 - **SESSION 29 (2026-11-29, `campus-laptop`): the DGX was idle; accounts 1 and
   2 restarted; account 3 is waiting on the user.** All four DGX checkouts are
   at `f2c64b2`. **R2: 234 / 312 runs.** Done: 1, 4, 5, 6, 7, 9. Others: 2 9/15,
@@ -20,8 +46,12 @@ starting cold reads this first, works, then updates it before the session ends.
     is inferred, not stated. 40027's trainer had stopped on a signal 15 on
     11-21 12:52 (sender unknown; it had slowed to 500 s/it) and the job then
     logged nothing for 5 days while it held a GPU. The cause is not found.
-    Campaigns 3, 12 and 13 are claimed by account 3, so nothing is training
-    them. Checkpoints are kept: A5 fusion_lead2 123, B4 fusion_lead2 42
+    Campaigns 3 and 12 are claimed by account 3, so nothing is training
+    them (13 has moved to the data-laptop). 43259 is NOT one of our jobs: it
+    is an interactive `srun --pty /bin/bash`, and no file in our two checkouts
+    changed after it started. **User, 2026-11-29: wait for it to finish, then
+    start again.** Check that the account's GPUs are free and the owner has
+    nothing pending before submitting. Checkpoints are kept: A5 fusion_lead2 123, B4 fusion_lead2 42
     (chain A); A5 and B4 `lead2_clean` 42, A1 fusion_lead2 42 (chain B).
     Evals still open there: A3 `image_resnet50_lead2_clean`,
     `multimodal_fusion_12lead`, `multimodal_fusion_notext_12lead`.
@@ -57,9 +87,11 @@ starting cold reads this first, works, then updates it before the session ends.
     left on one GPU). Campaign 13 (12 large + 3 B5 runs) is ~90-145 GPU-days:
     ~March-May if account 3 restarts in early December, later otherwise.
     Then 11/14.
-    This replaces the old "~Feb 2027" and "5-7 days per run". **Biggest lever:
-    the data-laptop's GPU has no campaign left**; offer it 3, 12 or 13 after
-    a 16 GB VRAM check and a claim handover (proposal, user to decide).
+    This replaces the old "~Feb 2027" and "5-7 days per run". **Campaign 13 moved
+    to the data-laptop (decision 27)**; its ETA depends on the first epoch
+    there. Campaign 8 still sets the end date. Proposal, not done: split 8 by
+    task (A5 stays on account 1, B4 goes to a free GPU) with separate run
+    ownership, since a claim covers a whole campaign.
   - **data-laptop evals in R2:** preprocessed 10/10, raw 6/10 (A1-A6). Left:
     B1, B3, B4, B5, then the `data-laptop` merge.
   - **GitHub:** the repo can be fetched without credentials, so DGX pulls work
@@ -1539,6 +1571,14 @@ split inherited and never re-split.
     evicted, so the run metadata records `transport=all-resident`. The paper
     states which campaigns trained on which GPU. Results go to the
     `data-laptop/` prefix and are merged like `acct2/`.
+27. **Campaign 13 moves to the data-laptop (2026-11-29; the user delegated the
+    choice).** Measured `peak_gpu_gb` for fusion is 7.2-8.4 GB, so it fits the
+    4080 SUPER's 16 GB (the ~22 GB in spec §6.6 was an estimate). Nothing was
+    training 13, and it is the longest campaign besides 8. Its speed there is
+    not measured. A5 `multimodal_fusion_lead2` 123 and B4 42 started on an A100
+    slice and continue on the 4080 SUPER, so the paper must say these two runs
+    used both GPUs. Claim 13 was changed only after the R2 checkpoint copy was
+    verified; the originals stay on account 3.
 
 ## 5. Open questions
 
@@ -4513,3 +4553,7 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   owner's 2-GPU job started. The user has to agree GPU use with the owner.
 - `f2c64b2`: loader workers follow the job's CPUs; augmented tiers stay at 4.
 - ETA recomputed from measured epochs; campaigns 8 and 13 set the end date.
+- Campaign 13 handed to the data-laptop (decision 27): runner support for
+  `.tar` pieces and whole-file checks (file check tested on empty files; no
+  training run), checkpoints copied to `handover/campaign_13/` and verified,
+  claim changed. Account 3's 43259 is not ours; the user said to wait for it.

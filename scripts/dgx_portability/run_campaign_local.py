@@ -60,6 +60,18 @@ CAMPAIGN_PIECES: dict[int, tuple[str, ...]] = {
     5: ("signals_12lead",),
     6: ("signals_12lead",),
     9: ("signals_raw",),
+    13: ("images_clean_lead2", "images_scanlike_lead2"),
+}
+# Whole (unchunked) files a campaign also reads. Checked before training, because
+# `resident_on_disk()` is a union over bases and cannot see one that is missing.
+_VALTEST_13 = [f"derived/{base}_valtest/{base}_valtest__{split}{suffix}"
+               for base in CAMPAIGN_PIECES[13] for split in ("val", "test")
+               for suffix in (".tar", "__rows.parquet")]
+CAMPAIGN_FILES: dict[int, tuple[str, ...]] = {
+    13: ("signals_int16/lead2_preprocessed.h5",
+         "index/ecg_metadata_clean_with_measurements.parquet",
+         *_VALTEST_13,
+         *(f"manifest_overlays/{base}_valtest.parquet" for base in CAMPAIGN_PIECES[13])),
 }
 RUN_ARTIFACTS = ("test_predictions.parquet", "val_predictions.parquet", "train_log.jsonl",
                  "checkpoint_best.pt", "train_config.yaml", "thresholds.json",
@@ -102,11 +114,12 @@ def campaign_runs(campaign: int, tasks: list[str]) -> list[Run]:
 
 
 def missing_pieces(campaign: int) -> list[str]:
-    missing = []
+    missing = [name for name in CAMPAIGN_FILES.get(campaign, ()) if not (DATA / name).is_file()]
     for base in CAMPAIGN_PIECES[campaign]:
+        suffix = ".tar" if base.startswith("images_") else ".h5"
         for piece in range(N_PIECES):
-            if not (DATA / base / f"piece_{piece:03d}.h5").is_file():
-                missing.append(f"{base}/piece_{piece:03d}.h5")
+            if not (DATA / base / f"piece_{piece:03d}{suffix}").is_file():
+                missing.append(f"{base}/piece_{piece:03d}{suffix}")
         if not (DATA / base / "assignment.parquet").is_file():
             missing.append(f"{base}/assignment.parquet")
     return missing
@@ -240,8 +253,9 @@ class EvalLane:
 def run_campaign(campaign: int, tasks: list[str], evals: EvalLane) -> int:
     missing = missing_pieces(campaign)
     if missing:
-        log(f"campaign {campaign}: {len(missing)} piece file(s) missing, e.g. {missing[0]} -- "
-            f"rclone copy r2:trimodal-data/chunks/<base> data/processed/<base> first")
+        log(f"campaign {campaign}: {len(missing)} file(s) missing, e.g. {missing[0]} -- pieces: "
+            f"rclone copy r2:trimodal-data/chunks/<base> data/processed/<base>; "
+            f"others: rclone copy r2:trimodal-data/<dataset> data/processed")
         return 1
     owner = claim_owner(campaign)
     if owner != ME:

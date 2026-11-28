@@ -291,6 +291,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def default_workers(image_augment: bool) -> int:
+    """Loader workers: the job's CPUs less one, or 4 when images are augmented.
+
+    Four workers left half of an 8-CPU job idle while they were saturated
+    (job 39989, 2026-11-27: 3.9 cores busy). Batch order does not depend on the
+    worker count, but the torchvision augmentation draws from each WORKER's RNG,
+    so an augmented tier stays at the 4 its finished seeds were trained with.
+    """
+    if image_augment:
+        return 4
+    return max(4, int(os.environ.get("SLURM_CPUS_PER_TASK") or 0) - 1)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     silence_noise()
@@ -319,7 +332,9 @@ def main(argv: list[str] | None = None) -> int:
 
     train_block = config_dict.get("train", {})
     plan = plan_from_config(config_dict)
-    workers = args.num_workers if args.num_workers >= 0 else (0 if args.dev else 4)
+    workers = args.num_workers if args.num_workers >= 0 else (
+        0 if args.dev else default_workers(plan.image_augment))
+    log.info("dataloader workers: %d", workers)
 
     config = TrainConfig(
         task=task_key, arch_tier=arch_tier, lead_subset=config_dict.get("lead_subset", "none"),

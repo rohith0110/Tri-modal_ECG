@@ -59,11 +59,22 @@ def run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run([rclone(), *args], capture_output=True, text=True, check=check)
 
 
+def read_table(path: Path) -> pd.DataFrame:
+    """Every cell as its exact text.
+
+    Parsed cells broke the merge (2026-11-29): the default float parser changed
+    last digits, and a column that is empty for one tier loads as float64 alone
+    but as object beside a tier that fills it, so identical rows compared
+    different and a repeated merge stopped.
+    """
+    return pd.read_csv(path, dtype=str, keep_default_na=False)
+
+
 def merge_csv(root: Path | None, acct2: Path) -> tuple[pd.DataFrame, list[str]]:
-    theirs = pd.read_csv(acct2)
+    theirs = read_table(acct2)
     if root is None:
         return theirs, sorted(theirs["arch_tier"].unique())
-    ours = pd.read_csv(root)
+    ours = read_table(root)
     both = sorted(set(ours["arch_tier"]) & set(theirs["arch_tier"]))
     if both:
         identical = all(

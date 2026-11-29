@@ -4,33 +4,75 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-11-29 ~02:15 IST (session 29, `campus-laptop`, DGX)
-- **DATA-LAPTOP TODO: campaign 13 is yours (decision 27, user delegated it on
-  2026-11-29). Claim 13 = `data-laptop running`; no training has started.**
-  1. `git pull --ff-only origin main`. Keep the raw evals (B1, B3, B4, B5)
-     running, and start 13 only when that runner has finished: B4 raw takes ~7
-     GB per worker, and running out of commit has killed training before.
-  2. Download ~60 GiB (check free space first; this can run now):
-     `rclone copy r2:trimodal-data/chunks/<b> data/processed/<b>` for `<b>` =
-     `images_clean_lead2` and `images_scanlike_lead2`; then
-     `rclone copy r2:trimodal-data/<d> data/processed` for `<d>` =
-     `images_clean_lead2_valtest`, `images_scanlike_lead2_valtest`,
-     `signals_lead2_preprocessed`, `text`. Run `rclone check --one-way` on each.
-     Confirm the local A5/B4 task parquets are the Q18-fixed ones.
-  3. Restore the two checkpoints (R2 copy verified, 6 files, 0 differences):
-     `rclone copy r2:trimodal-results/handover/campaign_13/model_runs
-     outputs/model_runs`, then `rclone check --one-way` the same paths. **Do
-     this once, before the first start:** repeating it later would overwrite
-     newer checkpoints. A5 `multimodal_fusion_lead2` 123 has 14/20 epochs done;
-     B4 42 has not finished an epoch. Their pickles hold no Linux paths, but a
-     resume on Windows is untested. If one fails to load, STOP: `try_resume`
-     moves an unreadable file to `.pt.torn` and trains from scratch.
-  4. `run_campaign_local.py --check 13` must show claim `data-laptop` and 0
-     missing. Then start `run_campaign_local.py 13` detached.
-  5. **Check early:** the log says `resumed from checkpoint_last.pt: epoch 14`
-     (0-based). Compare the epoch time with ~14 h on account 3's 4g slice, and
-     write the epoch time and `peak_gpu_gb` here. If it is slower than 14 h,
-     reconsider the move. 13 has 15 runs and none is finished.
+- **Last updated:** 2026-11-29 ~17:20 IST (session 30, `data-laptop`)
+- **SESSION 30 (2026-11-29, `data-laptop`): campaign 13 is TRAINING here; the
+  raw evals are 10/10 done and pushed, so campaigns 5, 6 and 9 are finished.**
+  - **Campaign 13 (decision 27)** started 16:59:53, after the `5 6 9` runner
+    exited. Before the start, `--check 13` showed claim `data-laptop`, 0
+    missing, 0/15 complete. **A5 `multimodal_fusion_lead2` seed 123 resumed on
+    Windows:** `resumed from checkpoint_last.pt: epoch 14, batch 142301,
+    global_step 3076416, best 0.962797`, which matches the handover
+    checkpoint. B4 seed 42's checkpoint loads on the CPU here, but its resume
+    is untested until its turn. **Never restore the handover checkpoints
+    again:** it would overwrite newer ones.
+  - **Order:** the runner's own order starts with seed 42 from scratch, so the
+    resume check would have waited for that whole run. The git-ignored
+    launcher `outputs/local_campaigns/run_campaign_local_c13.py` calls the
+    same runner and only moves A5 seed 123 to the front. To restart (only if
+    no `run_campaign_local` process is up; there is no lock): run it detached
+    with argument `13` and `TRIMODAL_EVAL_CPUS=6`, with new log names, then
+    check that the train log says `resumed from`. Plain
+    `run_campaign_local.py 13` also resumes, but in its own order. Logs:
+    `runner.stdout.log.c13` and `c13_<task>_<tier>_<seed>.log`. Checkpoints
+    are written every 10 minutes.
+  - **Speed so far (part of one epoch, NOT a full epoch):** 5.4-5.5 batches/s,
+    so ~10.7 h for 209,580 batches before validation. Seed 123's last two full
+    epochs on the DGX 4g slice took 14.3 h and 14.0 h including validation.
+    `nvidia-smi` shows 9.5 GB in use, which is not the same measure as
+    `peak_gpu_gb` (7.199 GB there). **TODO:** record the epoch time and
+    `peak_gpu_gb` from epoch 15. Epoch 14 was partly trained on the DGX, so
+    its `seconds` is not a full epoch.
+  - **Inputs:** both Lead-II image piece sets and the Lead-II signal file were
+    downloaded and checked. The val/test tars, text index and A5/B4 task
+    tables were already here and match R2 (the tables have the Q18 fix).
+    Nothing was deleted; D: has 132 GB free. `C:\trimodal_derived` and
+    `C:\trimodal_chunks` are the targets of junctions in `data/processed`:
+    **never delete them** (trap 21).
+  - **`data-laptop` results are merged into the R2 root:** 420 run files (0
+    differences), 37 new figures, 10 CSVs, 6 extras files, and
+    `threshold_audit.data-laptop.md`. 24 figures were on both sides, so the
+    root copies were kept. **Run the merge again before campaigns 11/14, once
+    the account 1 evals have finished.** `push_results.sh` copies account 1's
+    whole local `results/` over the root, so its next push drops the
+    data-laptop rows (and any other merged rows) from each file it also has.
+    Nothing is lost: the originals stay under `data-laptop/`. Avoid pushing
+    from account 1 during a merge.
+  - **Merge bug found and fixed.** pandas parsed the cells, which caused two
+    problems. (1) A column that is empty for one tier loads as a different
+    type beside a tier that fills it, so a repeated merge stopped with a false
+    "a campaign ran twice". (2) The default float parser changed last digits
+    (up to 1.4e-14). `read_table` now reads every cell as text;
+    `tests/test_merge_results.py` failed before the fix and passes now. The
+    first `--apply` used the old code. The root CSVs had not changed since, so
+    they were reset (5 from a pre-merge backup, 5 from our originals) and
+    merged again with the fix. The repeat dry run adds nothing. **Any merge
+    run elsewhere needs this commit first.**
+  - **Not changed, worth knowing:** `31_eval.py` also re-reads its task CSV
+    with the default `pd.read_csv` before it appends a tier, so it may change
+    last digits the same way. This was not measured.
+  - **Eval memory (Windows, raw tier):** A5 ~6.5 GB per worker and growing
+    (ran at 10). **B3 ~6 GB per worker, 7.3 GB peak: 16 workers took free
+    commit to 6.3 GB in about 2 minutes; 12 was fine. B3 is NOT a small
+    eval.** B1 was fine at 16 (~50 GB free), B4 at 11 (~47 GB free) and B5 at
+    11 (72.7 GB free just after it started; its low point was not measured).
+  - **B4 raw is slow on its three biggest groups** (~750k rows per seed for
+    clean and scan-like, 1.5M overall): the last 11 units took 2 h 12 min to
+    4 h 46 min each. Only finished units are saved, so a restart loses all of
+    that. Give each remaining unit its own worker and don't restart while
+    they use CPU.
+  - **Unexpected shutdowns:** 11-28 11:28 and 11-29 11:45 (cause not recorded
+    by Windows, probably power cuts). Saved units survived both; the 11-29 one
+    lost the progress on B4's unfinished units. A UPS was suggested to the user.
 - **SESSION 29 (2026-11-29, `campus-laptop`): the DGX was idle; accounts 1 and
   2 restarted; account 3 is waiting on the user.** All four DGX checkouts are
   at `f2c64b2`. **R2: 234 / 312 runs.** Done: 1, 4, 5, 6, 7, 9. Others: 2 9/15,
@@ -92,8 +134,8 @@ starting cold reads this first, works, then updates it before the session ends.
     there. Campaign 8 still sets the end date. Proposal, not done: split 8 by
     task (A5 stays on account 1, B4 goes to a free GPU) with separate run
     ownership, since a claim covers a whole campaign.
-  - **data-laptop evals in R2:** preprocessed 10/10, raw 6/10 (A1-A6). Left:
-    B1, B3, B4, B5, then the `data-laptop` merge.
+  - **data-laptop evals in R2:** done, preprocessed 10/10 and raw 10/10, and
+    merged (session 30).
   - **GitHub:** the repo can be fetched without credentials, so DGX pulls work
     with an expired token. The user is replacing the token in account 1's
     `~/.git-credentials-trimodal`. Is the repo meant to be public?
@@ -117,13 +159,14 @@ starting cold reads this first, works, then updates it before the session ends.
   - **Eval memory on Windows:** spawned workers each hold their own copy of
     the predictions (no fork). A3 raw: ~4 GB/worker and growing over a long
     run; A5/B4 raw (4.5M rows): ~7 GB/worker. The commit limit is ~107 GB, so
-    keep A3/A5/B4 at 12 workers; 16-20 is fine for the small tasks. Running
+    keep A3/A5/B4 at 12 workers or fewer (and B3: see session 30). Running
     out of commit killed two training runs on 11-24 (`5cc4acd`).
   - **Two power cuts** (11-26 10:11, 11-27 06:43). Nothing lost except one
     torn `checkpoint_last.pt` (B4 raw seed 123, retrained); `f5f3b0f` now
     fsyncs before the atomic rename and sets a torn checkpoint aside.
-  - **Still open:** `merge_acct2_results.py --prefix data-laptop --apply`
-    (with `R2_RESULTS_ROOT=r2:trimodal-results`) once the last eval is pushed.
+  - **Merge:** done in session 30. Repeat it before 11/14:
+    `merge_acct2_results.py --prefix data-laptop --apply` (with
+    `R2_RESULTS_ROOT=r2:trimodal-results`).
 - **SESSION 28 (2026-11-19, `data-laptop`): campaigns 5, 6 and 9 run on THIS
   PC (decision 26).** The data-laptop is now an RTX 4080 SUPER 16 GB, Core
   Ultra 7 270K (24 cores), 32 GB RAM; C: 394 GB, D: 303 GB free.
@@ -1582,7 +1625,9 @@ split inherited and never re-split.
     not measured. A5 `multimodal_fusion_lead2` 123 and B4 42 started on an A100
     slice and continue on the 4080 SUPER, so the paper must say these two runs
     used both GPUs. Claim 13 was changed only after the R2 checkpoint copy was
-    verified; the originals stay on account 3.
+    verified; the originals stay on account 3. **Started 2026-11-29 16:59:53;
+    A5 123 resumed at epoch 14, batch 142301 (session 30). Early speed is
+    faster than the 4g slice; the full-epoch measurement is still to come.**
 
 ## 5. Open questions
 
@@ -4561,3 +4606,20 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   `.tar` pieces and whole-file checks (file check tested on empty files; no
   training run), checkpoints copied to `handover/campaign_13/` and verified,
   claim changed. Account 3's 43259 is not ours; the user said to wait for it.
+
+### Session 30 — 2026-11-29 — `data-laptop`: raw evals finished, campaign 13 started
+
+- Covers this PC since the 11-27 update. Campaign 9 raw evals: A3, A6 and A5
+  finished; B1 was pushed at 06:14, B3 at 08:06, B4 at 16:45:38 and B5 at
+  16:58:10 on 11-29. 10/10 done. Rows per tier: B1 585, B4 60, B5 195.
+- B3 at 16 workers was stopped at 6.3 GB free and relaunched at 12; its 4
+  saved units were kept. Shutdowns on 11-28 11:28 and 11-29 11:45.
+- B4's last 11 units ran with one worker each from 11:58:43 to 16:44:59.
+- Campaign 13's inputs were downloaded and checked by 03:24. Both handover
+  checkpoints matched R2 and loaded on the CPU (finite weights, optimizer and
+  RNG state present).
+- Campaign 13 started at 16:59:53 with A5 seed 123 first, and that run
+  resumed correctly.
+- Ran the `data-laptop` merge. A repeat run failed, so the cause was found and
+  fixed in `merge_acct2_results.py` (with `tests/test_merge_results.py`), the
+  root CSVs were repaired, and the merge was repeated and checked.

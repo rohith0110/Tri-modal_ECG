@@ -4,50 +4,57 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-11-30 ~12:20 IST (session 30, `data-laptop`)
-- **SESSION 30 (2026-11-29, `data-laptop`): campaign 13 is TRAINING here; the
-  raw evals are 10/10 done and pushed, so campaigns 5, 6 and 9 are finished.**
-  - **Campaign 13 (decision 27)** started 16:59:53, after the `5 6 9` runner
-    exited. Before the start, `--check 13` showed claim `data-laptop`, 0
-    missing, 0/15 complete. **A5 `multimodal_fusion_lead2` seed 123 resumed on
-    Windows:** `resumed from checkpoint_last.pt: epoch 14, batch 142301,
-    global_step 3076416, best 0.962797`, which matches the handover
-    checkpoint. B4 seed 42's checkpoint loads on the CPU here, but its resume
-    is untested until its turn. **Never restore the handover checkpoints
-    again:** it would overwrite newer ones.
-  - **11-30 status: A5 `multimodal_fusion_lead2` seed 123 has a new best, val
-    AUPRC 0.96480** (0-based epoch 15, logged 09:05:32). Epoch 13 was 0.96280
-    and epoch 14 was 0.96201. Early stopping is at 0/5, and `peak_gpu_gb` is
-    7.204. Epoch 16 started at ~09:06 and was 29% done at 12:18 (~5.3
-    batches/s). It should end at ~20:35 if it is not interrupted. 13 is still
-    0/15 complete.
-  - **The PC restarted on 11-29 at ~22:07** for a Windows Defender offline
-    scan, which stopped the runner. It was relaunched at 22:37:44 and resumed
-    at epoch 15, batch 17649 (the 21:59 checkpoint), so ~8 minutes of training
-    were repeated. Current runner logs: `runner.stdout.log.c13b` and
-    `runner.stderr.log.c13b`.
-  - **Order:** the runner's own order starts with seed 42 from scratch, so the
-    resume check would have waited for that whole run. The git-ignored
-    launcher `outputs/local_campaigns/run_campaign_local_c13.py` calls the
-    same runner and only moves A5 seed 123 to the front. To restart (only if
-    no `run_campaign_local` process is up; there is no lock): run it detached
-    with argument `13` and `TRIMODAL_EVAL_CPUS=6`, with new log names, then
-    check that the train log says `resumed from`. Plain
-    `run_campaign_local.py 13` also resumes, but in its own order. Logs:
-    `runner.stdout.log.c13` and `c13_<task>_<tier>_<seed>.log`. Checkpoints
-    are written every 10 minutes.
-  - **Speed so far (part of one epoch, NOT a full epoch):** 5.4-5.5 batches/s,
-    so ~10.7 h for 209,580 batches before validation. Seed 123's last two full
-    epochs on the DGX 4g slice took 14.3 h and 14.0 h including validation.
-    `nvidia-smi` shows ~9.5-10 GB in use, which is not the same measure as
-    `peak_gpu_gb` (7.204 GB here, 7.199 GB there). Validation takes ~27 min.
-    **TODO:** record the epoch time from epoch 16. Epochs 14 and 15 were both
-    resumed partway through, so their `seconds` (14270.86 and 37617.04) are
-    not full epochs.
-  - **Inputs:** both Lead-II image piece sets and the Lead-II signal file were
-    downloaded and checked. The val/test tars, text index and A5/B4 task
-    tables were already here and match R2 (the tables have the Q18 fix).
-    Nothing was deleted; D: has 132 GB free. `C:\trimodal_derived` and
+- **Last updated:** 2026-11-30 ~12:35 IST (session 30, `data-laptop`)
+- **CAMPAIGN 13 IS BACK ON THE DGX (decision 28, user, 2026-11-30): it takes
+  too long for the data-laptop (estimate: about Feb 10 to Mar 27, 2027).
+  Nothing is training it now.** Claim 13 = `se23pcse004 running` (account 3
+  chain A, the previous holder), so accounts 1 and 2 skip it. **Do not set the
+  claim to `hold` or delete it before the restore below:** any chain could
+  then take 13 and train seed 123 from scratch.
+  1. Account 3 is still waiting (session 29): submit nothing until the user
+     has agreed GPU use with the account's owner.
+  2. **Before the first chain A job, restore the newer checkpoints on account
+     3, once.** In its `~/se23ucse027` checkout, with no campaign 13 job
+     running and the checkout updated (account 3 pulls from account 1's
+     checkout, remote `acct1`, so update account 1 first):
+     `rclone copy --checksum
+     r2-results:trimodal-results/handover/campaign_13_from_data_laptop/model_runs
+     outputs/model_runs`, then `rclone check --one-way` the same two paths.
+     This must replace account 3's older A5 123 checkpoint (epoch 14). Do not
+     repeat it after training starts, because it would overwrite newer
+     checkpoints. The older copy, `handover/campaign_13/`, is only a fallback.
+  3. A5 `multimodal_fusion_lead2` 123 must log `resumed from
+     checkpoint_last.pt: epoch 16, batch 63372, global_step 3416646, best
+     0.964801`. B4 42 must log epoch 0, batch 124436 (it never ran here). If
+     either starts from scratch or a file moves to `.pt.torn`, STOP. The
+     chain's own order starts A5 seed 42 first; 123 has under 4 epochs left.
+  - **Checks:** the R2 copy has 6 files and 0 differences. All three
+    checkpoint files have an intact zip and finite weights, and both
+    `checkpoint_last.pt` files have optimizer and RNG state. The A5 files hold
+    a Windows `output_dir` as a plain string that resume never reads, and no
+    pathlib objects. Resuming the new A5 file on Linux has not been tested.
+- **SESSION 30 (2026-11-29/30, `data-laptop`): campaigns 5, 6 and 9 are
+  finished (the raw evals are 10/10 done and pushed). Campaign 13 ran here
+  from 11-29 16:59:53 to 11-30 12:26 and was then handed back.**
+  - **Campaign 13 here:** only A5 `multimodal_fusion_lead2` seed 123 ran. It
+    resumed from the DGX checkpoint at epoch 14, batch 142301. Val AUPRC
+    (0-based epochs): 13 = 0.96280 (DGX), 14 = 0.96201, **15 = 0.96480 (best;
+    early stopping at 0/5)**. It was stopped just after the 12:26:19
+    checkpoint (epoch 16, batch 63372). 0/15 runs are complete.
+  - **A PC restart** (11-29 ~22:07, Windows Defender offline scan) stopped the
+    runner. It resumed at 22:37:44 from epoch 15, batch 17649, so ~8 minutes
+    of training were repeated.
+  - **Speed here:** ~5.3 batches/s for 209,580 batches, plus ~27 min
+    validation, so ~11.5 h per epoch. That is an estimate: no full epoch was
+    measured, because 14 and 15 were resumed partway and 16 was stopped. The
+    last two full epochs on the DGX 4g slice took 14.3 h and 14.0 h.
+    `peak_gpu_gb` was 7.204 here and 7.199 there.
+  - **Removed from this PC (47.8 GB; D: now has 153 GB free):**
+    `images_clean_lead2`, `images_scanlike_lead2` and
+    `signals_int16/lead2_preprocessed.h5` (the downloaded files matched R2
+    first), the two campaign 13 run folders (verified in the new handover
+    copy), and the local launcher and download script. The val/test tars, text
+    index and task tables were here before and stay. `C:\trimodal_derived` and
     `C:\trimodal_chunks` are the targets of junctions in `data/processed`:
     **never delete them** (trap 21).
   - **`data-laptop` results are merged into the R2 root:** 420 run files (0
@@ -101,7 +108,7 @@ starting cold reads this first, works, then updates it before the session ends.
     11-21 12:52 (sender unknown; it had slowed to 500 s/it) and the job then
     logged nothing for 5 days while it held a GPU. The cause is not found.
     Campaigns 3 and 12 are claimed by account 3, so nothing is training
-    them (13 has moved to the data-laptop). 43259 is NOT one of our jobs: it
+    them (13 is back on account 3's claim: decision 28). 43259 is NOT one of our jobs: it
     is an interactive `srun --pty /bin/bash`, and no file in our two checkouts
     changed after it started. **User, 2026-11-29: wait for it to finish, then
     start again.** Check that the account's GPUs are free and the owner has
@@ -142,7 +149,7 @@ starting cold reads this first, works, then updates it before the session ends.
     ~March-May if account 3 restarts in early December, later otherwise.
     Then 11/14.
     This replaces the old "~Feb 2027" and "5-7 days per run". **Campaign 13 moved
-    to the data-laptop (decision 27)**; its ETA depends on the first epoch
+    to the data-laptop (decision 27) and back to the DGX (decision 28)**; its ETA depends on the first epoch
     there. Campaign 8 still sets the end date. Proposal, not done: split 8 by
     task (A5 stays on account 1, B4 goes to a free GPU) with separate run
     ownership, since a claim covers a whole campaign.
@@ -1638,8 +1645,19 @@ split inherited and never re-split.
     slice and continue on the 4080 SUPER, so the paper must say these two runs
     used both GPUs. Claim 13 was changed only after the R2 checkpoint copy was
     verified; the originals stay on account 3. **Started 2026-11-29 16:59:53;
-    A5 123 resumed at epoch 14, batch 142301 (session 30). Early speed is
-    faster than the 4g slice; the full-epoch measurement is still to come.**
+    A5 123 resumed at epoch 14, batch 142301 (session 30). Replaced by
+    decision 28.**
+28. **Campaign 13 goes back to the DGX (user, 2026-11-30).** The data-laptop
+    would need until about Feb 10 to Mar 27, 2027, which is too long. It runs
+    an epoch in ~11.5 h (an estimate) against 14.0-14.3 h on the 4g slice, but
+    all 15 runs would go through one GPU. Claim 13 went to `se23pcse004`
+    (account 3 chain A) only after the new checkpoints were verified in
+    `handover/campaign_13_from_data_laptop/`. Restore them before the first
+    job (steps in the header). **The paper must say A5
+    `multimodal_fusion_lead2` 123 used an A100 slice and the 4080 SUPER.** The
+    4080 SUPER trained the rest of epoch 14, epoch 15 and batches 0-63371 of
+    epoch 16. This corrects decision 27: B4 42 never ran on the 4080 SUPER, so
+    that note does not apply to it.
 
 ## 5. Open questions
 
@@ -4639,3 +4657,7 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   13 was relaunched at 22:37:44 and resumed at epoch 15, batch 17649.
 - 11-30 09:05: A5 seed 123 epoch 15 gave a new best val AUPRC of 0.96480.
   Epoch 16, the first that can give a full epoch time here, is running.
+- 11-30 12:26: at the user's request, stopped campaign 13 and handed it back
+  to the DGX (decision 28). Uploaded and verified the new checkpoints,
+  returned the claim to `se23pcse004`, then deleted the local campaign 13
+  files (47.8 GB). Nothing is running on this PC.

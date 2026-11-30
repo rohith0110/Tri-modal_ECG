@@ -4,7 +4,7 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-11-29 ~17:20 IST (session 30, `data-laptop`)
+- **Last updated:** 2026-11-30 ~12:20 IST (session 30, `data-laptop`)
 - **SESSION 30 (2026-11-29, `data-laptop`): campaign 13 is TRAINING here; the
   raw evals are 10/10 done and pushed, so campaigns 5, 6 and 9 are finished.**
   - **Campaign 13 (decision 27)** started 16:59:53, after the `5 6 9` runner
@@ -15,6 +15,17 @@ starting cold reads this first, works, then updates it before the session ends.
     checkpoint. B4 seed 42's checkpoint loads on the CPU here, but its resume
     is untested until its turn. **Never restore the handover checkpoints
     again:** it would overwrite newer ones.
+  - **11-30 status: A5 `multimodal_fusion_lead2` seed 123 has a new best, val
+    AUPRC 0.96480** (0-based epoch 15, logged 09:05:32). Epoch 13 was 0.96280
+    and epoch 14 was 0.96201. Early stopping is at 0/5, and `peak_gpu_gb` is
+    7.204. Epoch 16 started at ~09:06 and was 29% done at 12:18 (~5.3
+    batches/s). It should end at ~20:35 if it is not interrupted. 13 is still
+    0/15 complete.
+  - **The PC restarted on 11-29 at ~22:07** for a Windows Defender offline
+    scan, which stopped the runner. It was relaunched at 22:37:44 and resumed
+    at epoch 15, batch 17649 (the 21:59 checkpoint), so ~8 minutes of training
+    were repeated. Current runner logs: `runner.stdout.log.c13b` and
+    `runner.stderr.log.c13b`.
   - **Order:** the runner's own order starts with seed 42 from scratch, so the
     resume check would have waited for that whole run. The git-ignored
     launcher `outputs/local_campaigns/run_campaign_local_c13.py` calls the
@@ -28,10 +39,11 @@ starting cold reads this first, works, then updates it before the session ends.
   - **Speed so far (part of one epoch, NOT a full epoch):** 5.4-5.5 batches/s,
     so ~10.7 h for 209,580 batches before validation. Seed 123's last two full
     epochs on the DGX 4g slice took 14.3 h and 14.0 h including validation.
-    `nvidia-smi` shows 9.5 GB in use, which is not the same measure as
-    `peak_gpu_gb` (7.199 GB there). **TODO:** record the epoch time and
-    `peak_gpu_gb` from epoch 15. Epoch 14 was partly trained on the DGX, so
-    its `seconds` is not a full epoch.
+    `nvidia-smi` shows ~9.5-10 GB in use, which is not the same measure as
+    `peak_gpu_gb` (7.204 GB here, 7.199 GB there). Validation takes ~27 min.
+    **TODO:** record the epoch time from epoch 16. Epochs 14 and 15 were both
+    resumed partway through, so their `seconds` (14270.86 and 37617.04) are
+    not full epochs.
   - **Inputs:** both Lead-II image piece sets and the Lead-II signal file were
     downloaded and checked. The val/test tars, text index and A5/B4 task
     tables were already here and match R2 (the tables have the Q18 fix).
@@ -4623,3 +4635,7 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
 - Ran the `data-laptop` merge. A repeat run failed, so the cause was found and
   fixed in `merge_acct2_results.py` (with `tests/test_merge_results.py`), the
   root CSVs were repaired, and the merge was repeated and checked.
+- 11-29 ~22:07: the PC restarted for a Windows Defender offline scan. Campaign
+  13 was relaunched at 22:37:44 and resumed at epoch 15, batch 17649.
+- 11-30 09:05: A5 seed 123 epoch 15 gave a new best val AUPRC of 0.96480.
+  Epoch 16, the first that can give a full epoch time here, is running.

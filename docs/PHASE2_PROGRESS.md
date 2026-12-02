@@ -4,7 +4,29 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-11-30 ~12:35 IST (session 30, `data-laptop`)
+- **Last updated:** 2026-12-02 ~13:10 IST (session 31, `campus-laptop`)
+- **SESSION 31 (2026-12-02 ~13:05 IST, `campus-laptop`, status check only;
+  nothing submitted or changed on the DGX).** The data-laptop has no work and
+  takes nothing new for now (user). DGX checkouts still at `f2c64b2`.
+  - **Account 1:** chain **44620** RUNNING on dgxb (3 d 11 h of 7 d; ends
+    ~12-05 20:27Z, then 44621 resumes), campaign 8, A5
+    `multimodal_fusion_12lead` seed 123. Epochs 0-7 done; best val AUPRC
+    **0.96806 at epoch 6**, epoch 7 = 0.96801 (early stopping 1/5). Epoch 8
+    running. **Epoch time on dgxb: 72.6-76.3 ks = 20-21 h** (epochs 5-7),
+    against 17.7 h before (epochs 0-3: 62-66 ks). Campaign 8's ETA slips by
+    that ratio while it stays on dgxb. Evals 44624-44628 all COMPLETED.
+  - **Account 2:** chain **44629** RUNNING on dgxa (no OOM at 20G), campaign
+    15. 11/15 complete; A5 `image_resnet50_lead2_scanlike` 456 at epoch 3
+    (~6.0 h/epoch). Val AUPRC flat at 0.2856-0.2860, AUROC 0.50 (chance), same
+    as seeds 42/123; early stopping 2/5, so it should stop after epoch 5
+    (~12-03 morning IST). Then 3 runs left. All 23 evals 44637-44659
+    COMPLETED. Q18 links 44632-44635 and 44636 still pending on dependency.
+  - **Account 3:** only the owner's 43259 (`bash`, dgxa, 6 d 2 h of 7 d; ends
+    ~12-03 ~10:35 IST). Still nothing of ours; campaign 13 waits for the
+    user's agreement with the owner, then the restore steps below.
+  - `ssh mudgx` from git-bash's `/usr/bin/ssh` gives `Permission denied
+    (publickey,password)`; use `/c/WINDOWS/System32/OpenSSH/ssh.exe`
+    (docs/DGX_ACCOUNTS.md).
 - **CAMPAIGN 13 IS BACK ON THE DGX (decision 28, user, 2026-11-30): it takes
   too long for the data-laptop (estimate: about Feb 10 to Mar 27, 2027).
   Nothing is training it now.** Claim 13 = `se23pcse004 running` (account 3
@@ -4661,3 +4683,12 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   to the DGX (decision 28). Uploaded and verified the new checkpoints,
   returned the claim to `se23pcse004`, then deleted the local campaign 13
   files (47.8 GB). Nothing is running on this PC.
+
+### Session 31 — 2026-12-02 — `campus-laptop`: status check
+
+- Pulled to `c92ff46`. Polled all three DGX accounts; submitted nothing.
+- Account 1: 44620 (campaign 8, A5 fusion_12lead 123) at epoch 8, best
+  0.96806; dgxb epochs now 20-21 h. All account 1 evals done.
+- Account 2: 44629 (campaign 15) 11/15, A5 scan-like 456 at chance as
+  expected; all 23 evals done.
+- Account 3: owner's 43259 ends ~12-03; campaign 13 still waits on the user.

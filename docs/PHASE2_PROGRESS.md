@@ -1712,6 +1712,10 @@ split inherited and never re-split.
     4080 SUPER trained the rest of epoch 14, epoch 15 and batches 0-63371 of
     epoch 16. This corrects decision 27: B4 42 never ran on the 4080 SUPER, so
     that note does not apply to it.
+29. **Account 3 may use both GPUs (user, 2026-12-03).** The owner's job 43259
+    ended at 12-03 10:35. From then on all of account 3's resources are ours
+    to use, both GPUs (chains A and B). This settles the session 29 hold.
+    Submitted 45822/45823 (chain A) and 45816/45817 (chain B), full A100s.
 
 ## 5. Open questions
 
@@ -4724,3 +4728,8 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
 - Account 2: 44629 (campaign 15) 11/15, A5 scan-like 456 at chance as
   expected; all 23 evals done.
 - Account 3: owner's 43259 ends ~12-03; campaign 13 still waits on the user.
+- 12-03: the owner's 43259 ended (TIMEOUT 10:35). User: account 3's
+  resources, both GPUs, are ours now (decision 29). Pulled all checkouts to
+  `c7e3a1f`, restored the campaign 13 checkpoints on chain A (0 differences),
+  and submitted chain A 45822 -> 45823 and chain B 45816 -> 45817 on full
+  A100s (a 3g-slice try, 45814/45815, was cancelled before starting).

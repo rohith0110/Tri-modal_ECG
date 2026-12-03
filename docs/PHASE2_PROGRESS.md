@@ -4,7 +4,39 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-02 ~13:10 IST (session 31, `campus-laptop`)
+- **Last updated:** 2026-12-03 ~14:10 IST (session 31, `campus-laptop`)
+- **ACCOUNT 3 IS BACK IN USE, BOTH GPUs (decision 29, user, 2026-12-03).**
+  The owner's job 43259 ended (TIMEOUT) at 12-03 10:35:32. The user says we
+  may use all of the account's resources, both GPUs, from now on.
+  - **Campaign 13 restore DONE (step 2 below; do NOT repeat it):** all three
+    account 3 checkouts pulled to `c7e3a1f` (account 1 first), no account 3 job
+    running, `rclone copy --checksum` of
+    `handover/campaign_13_from_data_laptop/model_runs` into chain A's
+    `outputs/model_runs`, then `rclone check --one-way`: 6 matching, 0
+    differences. A5 123 `checkpoint_last.pt` is now the 11-30 12:26 file
+    (1747372319 bytes).
+  - **Submitted (account 3, all `gpu_scholar`, 30 d, full `a100:1`, shared
+    list `10 4 13 8 7 3 15 12 9 6 5`):** chain A **45822 -> 45823**
+    (`~/se23ucse027`, `--nodelist=dgxb`, claims 13); chain B **45816 ->
+    45817** (`~/se23ucse027_b`, no nodelist, claims 3 and 12). Both PENDING
+    (Priority), Slurm's estimate 12-05 18:41 (when a full A100 on dgxb ends;
+    the next is due ~12-07 11:25; these are time-limit estimates, jobs can
+    end sooner).
+  - **Why full A100s, not slices:** no full A100 or 4g slice was free.
+    `sbatch --test-only` puts any account 3 job on **dgxa** in April 2027 (also
+    for a 1-day job, also 2g/3g slices), and the first try, 45814 on
+    `a100_3g.20gb`, got an estimate of 12-06 08:30 on dgxb. A full A100 is
+    over twice a 3g slice and the campaigns are months long, so the ~1-day
+    later start is worth it. 45814/45815 were cancelled before they started.
+    Chain A was on a 4g slice before; the A5 123 resume does not depend on
+    the GPU type.
+  - **First check when they start:** A5 `multimodal_fusion_lead2` 123 must
+    log `resumed from checkpoint_last.pt: epoch 16, batch 63372, global_step
+    3416646, best 0.964801` (chain A runs seed 42 first, so this comes
+    later); B4 42 must resume at epoch 0, batch 124436. Chain B resumes
+    campaign 3 (B4 `lead2_clean` 42, A1 fusion_lead2 42 checkpoints). Its
+    open evals: A3 `image_resnet50_lead2_clean`, `multimodal_fusion_12lead`,
+    `multimodal_fusion_notext_12lead`.
 - **SESSION 31 (2026-12-02 ~13:05 IST, `campus-laptop`, status check only;
   nothing submitted or changed on the DGX).** The data-laptop has no work and
   takes nothing new for now (user). DGX checkouts still at `f2c64b2`.

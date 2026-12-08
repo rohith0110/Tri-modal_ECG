@@ -4,7 +4,32 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-03 ~14:10 IST (session 31, `campus-laptop`)
+- **Last updated:** 2026-12-08 ~20:00 IST (session 32, `campus-laptop`)
+- **SESSION 32 (2026-12-08, `campus-laptop`, status check + rental costing;
+  nothing submitted or changed on the DGX).** User target: finish by
+  **2026-12-15**; renting GPUs (non-spot, any class incl. H100/H200/B200) is
+  open, decision pending.
+  - **R2 (excluding `_stale_q18/`): 241 runs with `test_predictions`.** Left:
+    C2 6 (Q18 A5/B4 `12lead_clean`), C3 4 (A5 `lead2_clean` 456, B4
+    `lead2_clean` x3), C8 11, C10 6 (Q18 `12lead_scanlike`), C12 18, C13 15,
+    then C11/C14 6 + 6. 2, 10, 15 otherwise complete.
+  - **Account 1:** 44621 RUNNING dgxb (2 d 17 h), C8 A5
+    `multimodal_fusion_12lead` 123 at epoch 16, ~4.35 it/s (~13.4 h of
+    batches per epoch). 44622/44623 queued.
+  - **Account 2:** C15 chain finished. Q18 C2 **44632** RUNNING dgxa, A5
+    `12lead_clean` 42 epoch 1, ~3.0 it/s. Evals 46413-46415 running.
+  - **Account 3:** chain B **45816** (C3) RUNNING since 12-04 17:55; B4
+    `lead2_clean` and one more run finished (early stop, best 0.286); now A5
+    `lead2_clean` epoch 9, ~4.4-4.8 it/s, GPU util 96% (A100-SXM4-40GB).
+    Chain A **45822 was CANCELLED at 12-08 17:03:15 IST (sender not
+    recorded)**; 45823 started 2 s later and resumed A5 `fusion_lead2` 42 at
+    epoch 7, batch 176665, best 0.951755, ~8.2 it/s (~7.1 h/epoch).
+  - **Rental estimate (not measured on rented hardware):** ~55 runs moved off
+    the DGX, ~3,000 H100-hours assuming H100 ~1.8x a full A100 for batch-16
+    fusion. Critical path = one fusion run (~15-20 epochs x 210k batches),
+    ~3 days on H100 even with one GPU per run. 15th is only reachable if all
+    rented runs start by ~12-10 and evals run in parallel. Benchmark one H100
+    hour first. GPUs run at 96% util, so packing runs per GPU would not help.
 - **ACCOUNT 3 IS BACK IN USE, BOTH GPUs (decision 29, user, 2026-12-03).**
   The owner's job 43259 ended (TIMEOUT) at 12-03 10:35:32. The user says we
   may use all of the account's resources, both GPUs, from now on.

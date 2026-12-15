@@ -104,6 +104,33 @@ campaign_peak_gb() {
     [ "$(campaign_val_mode "$1")" = "on_demand" ] || test="$(campaign_test_gb "$1")"
     awk -v a="$train" -v b="$test" 'BEGIN { printf "%.1f", a + b }'
 }
+# A campaign parked by handover_campaign.sbatch (its account going away) is
+# copied in once, before this account first trains it, so its runs resume
+# instead of restarting. Only a finished parking (DONE marker) is used. A
+# campaign this account has already started needs nothing -- unless a restore
+# of it was interrupted (`.handover_restoring_*` left behind), which is retried.
+# `.handover_restored_*` stops a later link copying old checkpoints back over
+# runs that have moved on. Returns 1 when R2 cannot be read or the copy fails.
+HANDOVER="${R2_HANDOVER:-r2-results:trimodal-results/handover}"
+restore_handover() {
+    local listing dir
+    if campaign_started_here "$1" \
+        && ! compgen -G "$RESULTS_ROOT/.handover_restoring_campaign_$1_from_*" >/dev/null; then
+        return 0
+    fi
+    listing="$("$RCLONE" lsf --dirs-only "$HANDOVER/" 2>/dev/null)" || return 1
+    for dir in $(printf '%s\n' "$listing" | grep "^campaign_$1_from_"); do
+        dir="${dir%/}"
+        [ -e "$RESULTS_ROOT/.handover_restored_$dir" ] && continue
+        "$RCLONE" lsf "$HANDOVER/$dir/" 2>/dev/null | grep -qx DONE || continue
+        log "restoring handover $dir into $RESULTS_ROOT/model_runs"
+        touch "$RESULTS_ROOT/.handover_restoring_$dir"
+        "$RCLONE" copy --checksum --ignore-existing "$HANDOVER/$dir/model_runs" "$RESULTS_ROOT/model_runs" || return 1
+        "$RCLONE" check --one-way "$HANDOVER/$dir/model_runs" "$RESULTS_ROOT/model_runs" || return 1
+        mv "$RESULTS_ROOT/.handover_restoring_$dir" "$RESULTS_ROOT/.handover_restored_$dir"
+    done
+    return 0
+}
 
 log "=== chain [$CAMPAIGNS] on $(hostname), job ${SLURM_JOB_ID:-none}, account $ME ==="
 overall=0
@@ -167,6 +194,11 @@ for campaign in $CAMPAIGNS; do
             continue
         fi
         log "=== campaign $campaign: claimed by $ME ==="
+    fi
+    if ! restore_handover "$campaign"; then
+        log "=== campaign $campaign: handover restore failed, leaving it for a later link ==="
+        overall=1
+        continue
     fi
     # The body is written to be sourced by a one-campaign sbatch file and ends
     # in `exit`, so it gets a subshell of its own.

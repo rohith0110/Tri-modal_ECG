@@ -69,9 +69,12 @@ cannot reach.
   | R2 results | `acct3/` | `acct3b/` |
   | ceiling | 46 GiB | 46 GiB |
 
-  `campaign_chain.sbatch` reads `CLAIM_OWNER` (commit `bd6cd3a`). Both
-  checkouts symlink account 1's `ecg_env` and `bin/`, and both pull with
-  `git pull --ff-only acct1 main`.
+  `campaign_chain.sbatch` reads `CLAIM_OWNER` (commit `bd6cd3a`). Since
+  2026-12-16 both checkouts symlink account 3's OWN copies,
+  `~/ecg_env_own` and `~/bin_own` (account 2 likewise has `~/ecg_env_own`),
+  because account 1 expires 2026-12-31 and its home is purged ~10 days later
+  (decision 31). They pull with `git pull --ff-only acct1 main`, which stops
+  working with that purge: switch the remote to GitHub then.
 - **Submit**, from the chain's own checkout:
   ```bash
   cd ~/se23ucse027_b     # or ~/se23ucse027 for chain A

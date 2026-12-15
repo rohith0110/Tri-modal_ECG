@@ -4,7 +4,34 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-15 ~23:55 IST (session 33, `data-laptop`)
+- **Last updated:** 2026-12-16 ~00:45 IST (session 34, `data-laptop`)
+- **SESSION 34: TWO MONTHS QUEUED UNATTENDED (decision 31, user, 2026-12-16;
+  the user is off campus until about mid-February).** Nothing needs a person
+  until then. Code `860d997` on every DGX checkout.
+  - **Account 1 expires 12-31.** Queue: 44622 (running) -> 44623 -> 47225, all
+    `CAMPAIGNS="8"` after 44622. **Handover 47226 starts 12-29 06:00 IST**
+    (`slurm/handover_campaign.sbatch`): cancels `trimodal_chain_a1`, pushes,
+    parks every campaign 8 run directory (checkpoints too) in
+    `handover/campaign_8_from_se23ucse027/`, checks it, writes `DONE`, sets
+    claim 8 to `hold`. The first chain to reach 8 after that claims it and
+    `restore_handover` (`campaign_chain.sbatch`) copies the directories in
+    before training, so A5 `fusion_12lead` 456 resumes. Tested in a sandbox
+    on account 2 (both halves) before submitting.
+  - **Account 2:** 44633 (Q18 C2) -> 47227, 47228 (Q18 C2) -> 47229-47232
+    (Q18 C10) -> 47233-47237 (`chain_a2`, `CAMPAIGNS="8"`). Replaces the
+    cancelled 44634/44635/44636, which had only one C2 and two C10 links. A Q18
+    link with nothing left to retrain exits quickly.
+  - **Account 3 chain A:** 47221 -> 47222 -> 47238-47244, `CAMPAIGNS="13 8"`
+    after 47222. **Chain B:** 45817 -> 47245-47252, `CAMPAIGNS="12 8"`. Each
+    chain finishes its own campaign before it can take 8.
+  - **Environment moved off account 1:** accounts 2 and 3 used account 1's
+    `ecg_env` (and account 3 its `bin/` rclone). Copied to `~/ecg_env_own` on
+    both and `~/bin_own` on account 3, absolute paths rewritten (29 files,
+    0 left), imports checked (torch 2.6.0+cu124), symlinks switched.
+  - **Not queued:** final evals 11/14 (by hand, need every fusion eval
+    first). Per-tier evals are submitted by the chains as tiers finish.
+  - **Expected by mid-February (estimate):** C12, Q18 C2/C10 done; C13 and
+    C8 partly done. C13 alone is ~13 fusion runs of ~5 days on one A100.
 - **SESSION 33 (2026-12-15, `data-laptop`, over Tailscale: decision 30).**
   - **R2: 253 / 312 runs have `test_predictions` (excluding `_stale_q18/`);
     77 / 104 (task, tier) pairs are in a results CSV.** Left to train: C2 3
@@ -1771,6 +1798,11 @@ split inherited and never re-split.
     the campus-laptop; account 1 uses a new key `mudgx_desktop`, added to its
     `authorized_keys`, because the old `mudgx` key has a passphrase).
     This replaces the old "no tunnels, ever" constraint. No other route.
+31. **Two months unattended; account 1 handed over (user, 2026-12-16).** The
+    user is off campus until about mid-February. Every GPU has chain links to
+    cover it, accounts 2 and 3 have their own `ecg_env`, and campaign 8 moves
+    off account 1 on 12-29 through `handover_campaign.sbatch` (claim `hold`,
+    restored by whichever chain reaches it first). See the session 34 header.
 
 ## 5. Open questions
 
@@ -4799,3 +4831,11 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
 - Counted R2: 253/312 runs trained, 77/104 (task, tier) pairs evaluated.
 - Built `docs/progress_review/TriECG_Phase2_Update.pptx` (6 slides) for the
   next review, styled like the November deck.
+
+### Session 34 — 2026-12-16 — `data-laptop`: two months queued, account 1 handover
+
+- Queued every account to about mid-February (job ids in the header).
+- Added `slurm/handover_campaign.sbatch` and `restore_handover` in
+  `campaign_chain.sbatch` (`860d997`); both tested against a scratch R2 prefix
+  on account 2. Handover of campaign 8 runs 12-29 06:00 IST.
+- Copied `ecg_env` (and account 3's `bin/`) off account 1 before its purge.

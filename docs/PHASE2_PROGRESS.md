@@ -4,7 +4,29 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-08 ~20:00 IST (session 32, `campus-laptop`)
+- **Last updated:** 2026-12-15 ~23:55 IST (session 33, `data-laptop`)
+- **SESSION 33 (2026-12-15, `data-laptop`, over Tailscale: decision 30).**
+  - **R2: 253 / 312 runs have `test_predictions` (excluding `_stale_q18/`);
+    77 / 104 (task, tier) pairs are in a results CSV.** Left to train: C2 3
+    (B4 `12lead_clean`), C8 10, C10 6, C12 15, C13 13, C11/C14 6 + 6.
+    Left to evaluate: C2 2, C3 2 (running), C7 2, C8 4, C10 2, C12 6, C13 5,
+    C11/C14 2 + 2.
+  - **Account 1:** 44622 RUNNING dgxb (C8 A5 `multimodal_fusion_12lead`
+    456), 44623 queued. 44621 ended at its 7-day limit as designed.
+  - **Account 2:** 44633 RUNNING dgxa (Q18 C2, B4 `12lead_clean` 42, epoch
+    10); 44634/44635/44636 queued.
+  - **Account 3 chain A: 45823 hit its 7-day limit 12-15 16:57 with no link
+    behind it.** It had finished C13 A5 `fusion_lead2` 42 and 123 (both
+    pushed and verified) and saved seed 456 `checkpoint_last.pt` at 16:48
+    (epoch 0, ~69%). **Resubmitted 47221 -> 47222** (same command as 45823,
+    no pull needed: only docs changed since `c7e3a1f`). PENDING (Priority) for
+    a full A100 on dgxb. **First check when it starts:** A5 `fusion_lead2`
+    456 must resume from that checkpoint, not epoch 0 batch 0.
+  - **Account 3 chain B:** 45817 RUNNING dgxb, C12 A1
+    `multimodal_fusion_notext_lead2` 42. Evals 47099/47100 running (A3 and A5
+    `image_resnet50_lead2_clean`), 47106/47107 queued.
+  - Progress deck for the guide: `docs/progress_review/TriECG_Phase2_Update.pptx`
+    (built by `build_update_deck.js`, numbers above).
 - **SESSION 32 (2026-12-08, `campus-laptop`, status check + rental costing;
   nothing submitted or changed on the DGX).** User target: finish by
   **2026-12-15**; renting GPUs (non-spot, any class incl. H100/H200/B200) is
@@ -1424,9 +1446,10 @@ storage is about $0.53/month; nothing reads it. Delete it only deliberately.
   session and can reach the cluster over SSH. That keeps the auth token off the
   facility, and keeps ~300 MB of Node and CLI out of the 50 GB. Node is not
   installed on the DGX and does not need to be.
-- Reachable **only inside the MU network**. Access is by remote-desktopping into
-  a friend's on-campus laptop. No inbound route from outside campus, ever
-  (hard constraint — do not propose tunnels, Tailscale, or reverse SSH).
+- Reachable inside the MU network (remote desktop into a friend's on-campus
+  laptop) and, since 2026-12-15, from the `data-laptop` over one Tailscale
+  subnet route (decision 30). Add no other tunnel or inbound route unless the
+  user asks.
 - Account `se23ucse027`, **expires 2026-12-31**, data purged 10 days later.
   Ask Aman Iftekhar (HPC admin) for an extension in **November**, not December.
 - Portal `http://10.59.121.175/dgx` (internal only) — queue limits documented there
@@ -1741,6 +1764,13 @@ split inherited and never re-split.
     ended at 12-03 10:35. From then on all of account 3's resources are ours
     to use, both GPUs (chains A and B). This settles the session 29 hold.
     Submitted 45822/45823 (chain A) and 45816/45817 (chain B), full A100s.
+30. **The data-laptop reaches the DGX over Tailscale (user, 2026-12-15).** A
+    friend's on-campus laptop (in the user's tailnet, key expiry off) is a
+    subnet router for `10.59.121.172/32` only. The data-laptop's
+    `~/.ssh/config` has `mudgx`, `mudgx2`, `mudgx-scholar` (keys copied from
+    the campus-laptop; account 1 uses a new key `mudgx_desktop`, added to its
+    `authorized_keys`, because the old `mudgx` key has a passphrase).
+    This replaces the old "no tunnels, ever" constraint. No other route.
 
 ## 5. Open questions
 
@@ -4758,3 +4788,14 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   `c7e3a1f`, restored the campaign 13 checkpoints on chain A (0 differences),
   and submitted chain A 45822 -> 45823 and chain B 45816 -> 45817 on full
   A100s (a 3g-slice try, 45814/45815, was cancelled before starting).
+
+### Session 33 — 2026-12-15 — `data-laptop`: DGX over Tailscale, chain A resubmitted, progress deck
+
+- Set up decision 30: a friend's on-campus laptop is a Tailscale subnet
+  router for the DGX login node; ssh config and keys copied to this laptop;
+  all three accounts log in from here.
+- Polled all accounts (numbers in the header). Account 3 chain A had no link
+  after 45823; resubmitted 47221 -> 47222 (user approved).
+- Counted R2: 253/312 runs trained, 77/104 (task, tier) pairs evaluated.
+- Built `docs/progress_review/TriECG_Phase2_Update.pptx` (6 slides) for the
+  next review, styled like the November deck.

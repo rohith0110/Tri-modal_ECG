@@ -25,7 +25,7 @@ exactly one word:
 
 | `.machine`     | What it is                                     | Has `data/processed`? | Reaches the DGX? |
 | -------------- | ---------------------------------------------- | --------------------- | ---------------- |
-| `data-laptop`  | the user's own laptop, `D:\Coding\MU\Tri-Modal_ECG` | yes, 355 GB      | no               |
+| `data-laptop`  | the user's own laptop, `D:\Coding\MU\Tri-Modal_ECG` | yes, 355 GB      | yes, over Tailscale (decision 30) |
 | `campus-laptop`| the on-campus laptop, inside the MU network    | no                    | yes, by remote desktop |
 | `dgx`          | the DGX itself, `$HOME/se23ucse027`            | only what is staged   | it *is* the DGX  |
 
@@ -41,9 +41,12 @@ build on a machine that has no data.
 What each machine can and cannot do:
 
 - **`data-laptop`** holds `data/processed`. It is the only machine that can
-  build, measure or upload datasets. It has no route to the DGX — never propose
-  submitting, cancelling or polling a Slurm job from here, and never write a
-  number into the progress doc as if it came from the DGX.
+  build, measure or upload datasets. Since 2026-12-15 (decision 30) it also
+  reaches the DGX: a friend's on-campus laptop is a Tailscale subnet router
+  for the login node `10.59.121.172/32`, and `~/.ssh/config` here has
+  `mudgx`, `mudgx2` and `mudgx-scholar`. Use the Windows
+  `C:\WINDOWS\System32\OpenSSH\ssh.exe`, not git-bash `ssh`. If that laptop is
+  off, the route is down: say so, do not guess DGX numbers.
 - **`campus-laptop`** is the only machine that reaches the DGX. It runs
   `sbatch`, `squeue`, `sacct` and the `stage_data.sh` / campaign launchers. It
   has no `data/processed`, so anything that reads a container fails here by
@@ -167,9 +170,10 @@ same as no handover.
 - **`.gitignore` ignores the repo root by default** (`/*`) and re-includes
   subtrees explicitly. A **new root-level file needs its own `!/name` entry** or
   it will be silently untracked. Check `git status` after adding one.
-- **The DGX is reachable only from inside the MU network**, via remote desktop
-  to an on-campus laptop. This is a hard constraint from the user — do not
-  propose tunnels, Tailscale, reverse SSH, or any other inbound route.
+- **The DGX is reachable from inside the MU network**, via remote desktop to an
+  on-campus laptop, and from the `data-laptop` over the one Tailscale subnet
+  route the user set up on 2026-12-15 (decision 30). Do not add any other
+  tunnel, reverse SSH or inbound route unless the user asks.
 - **The laptop's mains power is unreliable.** Anything long-running that runs
   locally must checkpoint and resume cleanly.
 - **Scope is not negotiable.** The user has stated that no task, seed, sweep, or

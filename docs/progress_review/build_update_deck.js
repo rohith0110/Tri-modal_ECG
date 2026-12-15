@@ -1,4 +1,4 @@
-// Builds TriECG_Phase2_Update.pptx, the follow-up to TriECG_Progress_Review.pptx.
+// Builds TriECG_Phase2_Update.pptx: Phase 2 training and evaluation progress.
 // Numbers: R2 trimodal-results and DGX queues, checked 2026-12-15 ~23:40 IST.
 // Training = run has test_predictions.parquet in R2 (excluding _stale_q18/);
 // evaluation = (task, tier) present in a results/<task>.csv in any R2 prefix.
@@ -103,29 +103,31 @@ s.addText([
   { text: "Anshika Mishra  ·  Banoth Rohith Rathod  ·  Aditya Goyal", options: { breakLine: true } },
   { text: "Guide: Dr. Neeraj Choudhary  ·  Department of CSE, Mahindra University" },
 ], { x: 0.6, y: 3.7, w: 8.8, h: 1.0, fontSize: 13, color: C.background1, margin: 0, paraSpaceAfter: 4, isTextBox: true, objectName: "team" });
-s.addNotes("Follow-up to the November review. Same benchmark, same 312 training runs; this deck only shows how far we have got.");
+s.addNotes("This deck covers model training and evaluation on the DGX: what is finished, what is running and what is left.");
 
 // ================= 2. Summary =================
 pres.addSection({ title: "Progress" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Progress" });
-s.addText("Since the last review", { placeholder: "title" });
+s.addText("Training progress at a glance", { placeholder: "title" });
+s.addText("104 model setups across 12 tasks, each trained with 3 seeds = 312 training runs",
+  { x: 0.5, y: 1.0, w: 9.0, h: 0.4, fontSize: 14, italic: true, color: C.text2, margin: 0, isTextBox: true, objectName: "scope note" });
 const stats = [
   ["253 / 312", "training runs done (81 %)", C.accent2],
   ["77 / 104", "model setups evaluated (74 %)", C.accent2],
-  ["+94", "runs since the last review", C.accent1],
+  ["4", "A100 GPUs on the DGX for this", C.accent1],
 ];
 stats.forEach(([n, l, col], i) => {
   const x = 0.5 + i * 3.05;
-  card(s, x, 1.15, 2.85, 1.45, l + " stat");
-  s.addText(n, { x, y: 1.25, w: 2.85, h: 0.75, fontSize: 32, bold: true, color: col, align: "center", valign: "middle", margin: 0, isTextBox: true });
-  s.addText(l, { x: x + 0.15, y: 2.02, w: 2.55, h: 0.45, fontSize: 13, color: C.text1, align: "center", valign: "top", margin: 0, isTextBox: true });
+  card(s, x, 1.55, 2.85, 1.45, l + " stat");
+  s.addText(n, { x, y: 1.65, w: 2.85, h: 0.75, fontSize: 32, bold: true, color: col, align: "center", valign: "middle", margin: 0, isTextBox: true });
+  s.addText(l, { x: x + 0.15, y: 2.42, w: 2.55, h: 0.45, fontSize: 13, color: C.text1, align: "center", valign: "top", margin: 0, isTextBox: true });
 });
 s.addText([
   { text: "Text, signal and Lead II scan-like image models: trained and evaluated", options: { bullet: true, breakLine: true } },
   { text: "Found and fixed a shortcut in the matching tasks (A5, B4); the affected runs are being retrained", options: { bullet: true, breakLine: true } },
   { text: "Fusion models (signal + image + report together) are now training", options: { bullet: true } },
-], { x: 0.5, y: 2.95, w: 9.0, h: 1.6, fontSize: 15, color: C.text1, margin: 0, paraSpaceAfter: 8, valign: "top", isTextBox: true, objectName: "highlights" });
-s.addNotes("At the last review 159 runs were done. A training run is done when its test-set predictions are saved. A model setup is evaluated when its test-set scores with 95 % confidence intervals are written. The shortcut: in the matching tasks every scan-like image was a true match, so a model could score by spotting the scan style. Non-matching pairs are now scan-like half the time too, and the 16 runs trained on the old data are being redone (7 done).");
+], { x: 0.5, y: 3.3, w: 9.0, h: 1.6, fontSize: 15, color: C.text1, margin: 0, paraSpaceAfter: 8, valign: "top", isTextBox: true, objectName: "highlights" });
+s.addNotes("A training run is done when its test-set predictions are saved. A model setup is evaluated when its test-set scores with 95 % confidence intervals are written. The shortcut: in the matching tasks every scan-like image was a true match, so a model could score by spotting the scan style. Non-matching pairs are now scan-like half the time too, and the 16 runs trained on the old data are being redone (7 done).");
 
 // ================= 3. Single-view models =================
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Progress" });

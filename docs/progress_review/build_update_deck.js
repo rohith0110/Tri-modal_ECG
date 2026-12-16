@@ -132,28 +132,21 @@ function statusTable(slide, rows, y0, rowH, gap) {
 }
 const DONE = ["done", "Done"];
 
-// Chart text matches the deck: theme body font, muted labels, one gridline colour.
-function chartStyle(extra) {
-  return Object.assign({
-    catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt", dataLabelFontFace: "+mn-lt",
-    legendFontFace: "+mn-lt", catAxisLabelFontSize: 11, valAxisLabelFontSize: 10, dataLabelFontSize: 11,
-    catAxisLabelColor: H.dk1, valAxisLabelColor: H.accent5, dataLabelColor: H.dk1,
-    valGridLine: { color: "E3E8EF", size: 0.75 }, catGridLine: { style: "none" },
-    catAxisLineShow: false, valAxisLineShow: false,
-  }, extra);
-}
-// A caption under the title: how to read the numbers on this slide.
+// A caption under the title: what the numbers are.
 function caption(slide, text) {
-  slide.addText(text, { x: 0.5, y: 0.98, w: 9.0, h: 0.35, fontSize: 12, italic: true, color: C.text2, margin: 0, isTextBox: true, objectName: "how to read" });
+  slide.addText(text, { x: 0.5, y: 0.98, w: 9.0, h: 0.35, fontSize: 12, italic: true, color: C.text2, margin: 0, isTextBox: true, objectName: "caption" });
 }
-// A takeaway card on the right of a chart: heading plus 2-3 short points.
-function takeaways(slide, x, y, w, h, points) {
-  card(slide, x, y, w, h, "takeaways card");
-  slide.addText("What it shows", { x: x + 0.22, y: y + 0.15, w: w - 0.44, h: 0.35, fontSize: 14, bold: true, color: C.accent2, margin: 0, isTextBox: true });
-  slide.addText(points.map((p, i) => ({ text: p, options: { bullet: true, breakLine: i < points.length - 1 } })),
-    { x: x + 0.22, y: y + 0.6, w: w - 0.44, h: h - 0.75, fontSize: 13, color: C.text1, margin: 0, paraSpaceAfter: 8, valign: "top", isTextBox: true, objectName: "takeaway points" });
+// A results table: header row on navy, value cells centred, the best value
+// in each column (bestRow index or -1) in bold teal.
+function resultTable(slide, header, rows, best, opts) {
+  const head = header.map((t, i) => ({ text: t, options: { bold: true, color: H.lt1, fill: { color: H.dk2 }, align: i ? "center" : "left" } }));
+  const body = rows.map((row, r) => row.map((t, c) => ({ text: t, options: {
+    align: c ? "center" : "left", fill: { color: r % 2 ? H.lt1 : H.lt2 },
+    bold: c > 0 && best[c - 1] === r, color: c > 0 && best[c - 1] === r ? H.accent2 : H.dk1 } })));
+  slide.addTable([head, ...body], Object.assign({ fontSize: 14, fontFace: THEME.bodyFontFace, margin: [0, 0.12, 0, 0.12],
+    border: { type: "solid", pt: 0.5, color: "D5DCE5" }, valign: "middle" }, opts));
 }
-const AUROC_NOTE = "AUROC: 0.5 = guessing, 1.0 = perfect  ·  test patients only  ·  mean of 3 seeds";
+const DASH = "–";
 
 // ================= 1. Title =================
 pres.addSection({ title: "Intro" });
@@ -187,7 +180,7 @@ stats.forEach(([n, l], i) => {
 s.addText([
   { text: "Text, signal and Lead II image models: trained and evaluated", options: { bullet: true, breakLine: true } },
   { text: "Fusion models (signal + image + report together) are now training", options: { bullet: true, breakLine: true } },
-  { text: "First results for every finished model are on the next slides", options: { bullet: true } },
+  { text: "First results: next two slides", options: { bullet: true } },
 ], { x: 0.5, y: 3.3, w: 9.0, h: 1.6, fontSize: 15, color: C.text1, margin: 0, paraSpaceAfter: 8, valign: "top", isTextBox: true, objectName: "highlights" });
 s.addNotes("A training run is done when its test-set predictions are saved. A model setup is evaluated when its test-set scores with 95 % confidence intervals are written. The shortcut: in the matching tasks every scan-like image was a true match, so a model could score by spotting the scan style. Non-matching pairs are now scan-like half the time too, and the 16 runs trained on the old data are being redone (7 done).");
 
@@ -223,175 +216,66 @@ s.addNotes("A1 diagnosis, A3 labs and A6 risk use the hospital-linked patients. 
 
 // ================= Results =================
 pres.addSection({ title: "Results so far" });
-const FAMILY = { report: H.accent4, image: H.accent3, signal: H.accent2, fusion: H.accent1 };
 
-// ---- A1: diagnosis, every input compared ----
+// ---- inputs compared on the three multimodal tasks ----
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results so far" });
-s.addText("Diagnosis: the 12-lead signal is the strongest view", { placeholder: "title" });
-caption(s, "A1: spot 5 heart conditions from one ECG. Average " + AUROC_NOTE);
-const A1 = "A1_ecg_diagnosis";
-const a1Bars = [
-  ["Report (word counts)", "text_tfidf", "report"],
-  ["Report (BioClinicalBERT)", "text_bioclinicalbert", "report"],
-  ["Image, Lead II", "image_resnet50_lead2_clean", "image"],
-  ["Image, 12-lead", "image_resnet50_12lead_clean", "image"],
-  ["Signal, Lead II", "signal_resnet18_lead2_preprocessed", "signal"],
-  ["Signal, 12-lead", "signal_resnet18_12lead_preprocessed", "signal"],
-  ["Fusion, 12-lead", "multimodal_fusion_12lead", "fusion"],
-  ["Fusion without report", "multimodal_fusion_notext_12lead", "fusion"],
-].reverse(); // a horizontal bar chart draws its first category at the bottom
-s.addChart(pres.charts.BAR, [{ name: "AUROC", labels: a1Bars.map((b) => b[0]), values: a1Bars.map((b) => score(A1, b[1], "auroc")) }],
-  chartStyle({ x: 0.4, y: 1.4, w: 5.7, h: 3.7, barDir: "bar", barGapWidthPct: 45,
-    chartColors: a1Bars.map((b) => FAMILY[b[2]]), valAxisMinVal: 0.5, valAxisMaxVal: 0.9, valAxisMajorUnit: 0.1,
-    valAxisLabelFormatCode: "0.0", showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00",
-    showLegend: false, objectName: "A1 AUROC by input" }));
-const sig12 = score(A1, "signal_resnet18_12lead_preprocessed", "auroc");
-const fus12 = score(A1, "multimodal_fusion_12lead", "auroc");
-takeaways(s, 6.3, 1.45, 3.2, 3.6, [
-  "12 leads beat Lead II for both signals and images",
-  "The raw heartbeat signal beats the picture of it and the written report",
-  `Fusion so far (${f2(fus12)}) does not beat the 12-lead signal alone (${f2(sig12)}): this is what we study next`,
-]);
-s.addNotes([
-  "Say this: We asked which way of looking at an ECG diagnoses best: the written report, the printed picture, the raw recording, or all three together.",
-  "Each bar is how well the model spots 5 conditions (heart attack, AF, conduction problems, heart failure, dangerous rhythms) on patients it never saw. 0.5 is guessing, 1 is perfect.",
-  "The raw 12-lead recording wins. Using all 12 leads beats using one lead. The report and the picture carry less.",
-  "The first fusion models are close to the signal model but not above it. Finding out why is our next job: the Lead II fusion runs and the embedding baseline will tell us more.",
-  "If asked: the two report models score the same, so understanding the words did not beat counting them here.",
-].join("\n"));
-
-// ---- A6: death and readmission ----
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results so far" });
-s.addText("Risk: ECGs predict death, not readmission", { placeholder: "title" });
-caption(s, "A6: predict death or a hospital return within 30 days. AUROC: 0.5 = guessing, 1.0 = perfect  ·  mean of 3 seeds");
-const A6 = "A6_risk_stratification";
-const a6Cols = [
-  ["Report", "text_bioclinicalbert"],
+s.addText("Results: comparing inputs", { placeholder: "title" });
+caption(s, "AUROC on the test set (0.5 = chance, 1.0 = perfect), mean of 3 seeds");
+const INPUTS = [
+  ["Report (BioClinicalBERT)", "text_bioclinicalbert"],
   ["Image, 12-lead", "image_resnet50_12lead_clean"],
   ["Signal, Lead II", "signal_resnet18_lead2_preprocessed"],
   ["Signal, 12-lead", "signal_resnet18_12lead_preprocessed"],
   ["Fusion, 12-lead", "multimodal_fusion_12lead"],
 ];
-s.addChart(pres.charts.BAR, [
-  { name: "Death within 30 days", labels: a6Cols.map((c) => c[0]), values: a6Cols.map((c) => score(A6, c[1], "auroc", "mortality_30d")) },
-  { name: "Back in hospital within 30 days", labels: a6Cols.map((c) => c[0]), values: a6Cols.map((c) => score(A6, c[1], "auroc", "readmission_30d")) },
-], chartStyle({ x: 0.4, y: 1.4, w: 5.9, h: 3.7, barDir: "col", barGapWidthPct: 60,
-  chartColors: [H.accent1, H.accent5], valAxisMinVal: 0.5, valAxisMaxVal: 0.9, valAxisMajorUnit: 0.1,
-  valAxisLabelFormatCode: "0.0", showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00", dataLabelFontSize: 10,
-  showLegend: true, legendPos: "t", legendFontSize: 11, legendColor: H.dk1, objectName: "A6 AUROC by input" }));
-const death12 = score(A6, "signal_resnet18_12lead_preprocessed", "auroc", "mortality_30d");
-const readm12 = score(A6, "signal_resnet18_12lead_preprocessed", "auroc", "readmission_30d");
-takeaways(s, 6.5, 1.45, 3.0, 3.6, [
-  `30-day death: ${f2(death12)} with the 12-lead signal, a useful warning sign`,
-  `Readmission stays near guessing (${f2(readm12)}) for every input`,
-  "Same order as diagnosis: 12-lead signal first",
-]);
-s.addNotes([
-  "Say this: We asked whether one ECG can warn that a patient is at risk.",
-  "Red bars are death within 30 days, grey bars are coming back to hospital within 30 days.",
-  "For death the ECG helps: about 0.8 with the 12-lead signal. For readmission every model is close to guessing, which makes sense: coming back to hospital depends on many things the heart tracing cannot see.",
-  "90-day results look the same and are in the full tables.",
-].join("\n"));
-
-// ---- B1 + A4: measurements ----
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results so far" });
-s.addText("Measurements: 12 leads measure more precisely", { placeholder: "title" });
-caption(s, "B1: read heart rate, QRS width and QTc straight from the raw signal. Average error on test patients, mean of 3 seeds");
-const B1 = "B1_measurement_blind";
-const meas = [
-  ["Heart rate error", "hr_bpm", "bpm", 1, "normal heart rate: 60–100 bpm"],
-  ["QRS width error", "qrs_ms", "ms", 1, "normal QRS: under 120 ms"],
-  ["QTc error", "qtc_ms", "ms", 1, "normal QTc: about 350–450 ms"],
+const COLS = [
+  ["A1_ecg_diagnosis", "auroc", null],
+  ["A6_risk_stratification", "auroc", "mortality_30d"],
+  ["B5_contradiction_detection", "auroc", "is_corrupted"],
 ];
-meas.forEach(([label, head, unit, dp, normal], i) => {
-  const x = 0.5 + i * 3.05;
-  const v12 = score(B1, "signal_resnet18_12lead_raw", "mae", head);
-  const v2 = score(B1, "signal_resnet18_lead2_raw", "mae", head);
-  card(s, x, 1.5, 2.85, 2.05, label + " stat");
-  s.addText(label, { x: x + 0.15, y: 1.6, w: 2.55, h: 0.3, fontSize: 13, bold: true, color: C.text2, align: "center", margin: 0, isTextBox: true });
-  s.addText(`${v12.toFixed(dp)} ${unit}`, { x, y: 1.92, w: 2.85, h: 0.65, fontSize: 30, bold: true, color: C.accent2, align: "center", valign: "middle", margin: 0, isTextBox: true });
-  s.addText(`with 12 leads  ·  Lead II: ${v2.toFixed(dp)} ${unit}`, { x: x + 0.1, y: 2.6, w: 2.65, h: 0.3, fontSize: 12, color: C.text1, align: "center", margin: 0, isTextBox: true });
-  s.addText(normal, { x: x + 0.1, y: 3.1, w: 2.65, h: 0.3, fontSize: 11, italic: true, color: H.accent5, align: "center", margin: 0, isTextBox: true });
-});
-const A4 = "A4_event_localization";
-const rp12 = score(A4, "signal_resnet18_12lead_preprocessed", "r_peak_f1");
-const rp2 = score(A4, "signal_resnet18_lead2_preprocessed", "r_peak_f1");
-card(s, 0.5, 3.8, 9.0, 1.1, "A4 card");
-badge(s, 0.75, 4.08, 0.55, "A4", H.dk2, "A4");
-s.addText([
-  { text: "Finding every heartbeat (A4): ", options: { bold: true } },
-  { text: `score ${f2(rp12)} with 12 leads, ${f2(rp2)} with Lead II (F1: a beat counts as found within 10 ms; 1.0 = every beat, no false ones)` },
-], { x: 1.5, y: 3.88, w: 7.8, h: 0.95, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: "A4 result" });
+const grid = INPUTS.map(([, tier]) => COLS.map(([task, metric, head]) =>
+  R.overall[task][tier] ? score(task, tier, metric, head) : null));
+const bestRow = COLS.map((_, c) => grid.reduce((b, row, r) => (row[c] !== null && (b < 0 || row[c] > grid[b][c]) ? r : b), -1));
+resultTable(s, ["Input", "A1 diagnosis", "A6 30-day death", "B5 edited report"],
+  INPUTS.map(([label], r) => [label, ...grid[r].map((v) => (v === null ? DASH : f2(v)))]), bestRow,
+  { x: 0.5, y: 1.45, w: 9.0, colW: [2.7, 2.1, 2.1, 2.1], rowH: 0.42 });
+s.addText("The 12-lead signal is the strongest single input. 12-lead fusion is close to it on A1 and A6 but not above it yet; on B5 it catches almost every edited report.",
+  { x: 0.5, y: 4.2, w: 9.0, h: 0.8, fontSize: 14, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: "summary" });
 s.addNotes([
-  "Say this: Before anything clever, we checked the basics: can the model read the standard measurements a doctor reads, straight from the signal?",
-  "The big number is the average mistake with all 12 leads; the small one is with a single lead. The heart rate is off by about 1 beat per minute, the QRS by a few milliseconds.",
-  "For scale, the normal ranges are printed under each card: the errors are small next to them.",
-  "Bottom row: the model also finds where each heartbeat is. A score of 0.91 means it finds almost every beat within 10 milliseconds.",
-  "If asked: these use the raw signal. The cleaned (filtered) signal is a little worse for QTc and a little better for finding beats; both are in the full tables.",
+  "A1: detect 5 conditions (heart attack, AF/flutter, conduction disorder, heart failure, ventricular arrhythmia); the number is the average over the 5.",
+  "A6: death within 30 days of the ECG. Readmission was also tested and is near chance (about 0.55) for every input.",
+  "B5: a report with one fact changed to contradict the ECG. The signal alone cannot see the report, so 0.50 is expected.",
+  "Dash = not part of that task. Lead II fusion results are still training.",
 ].join("\n"));
 
-// ---- B2: noise ----
+// ---- signal-only tasks ----
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results so far" });
-s.addText("Noise: training with noise keeps the model working", { placeholder: "title" });
-caption(s, "B2: QRS width class from a noisy raw Lead II signal. 8 kinds of noise, AUPRC (higher is better), mean of 3 seeds");
-const SNR = [["-1", "Clean"], ["30", "30 dB"], ["20", "20 dB"], ["10", "10 dB"], ["5", "5 dB"], ["0", "0 dB"]];
-const b2 = (tier) => SNR.map(([k]) => R.b2_snr[tier].qrs_label[k]);
-const cleanTrained = b2("signal_resnet18_lead2_raw_regime_1");
-const noiseTrained = b2("signal_resnet18_lead2_raw_regime_2");
-const labels = SNR.map((x) => x[1]);
-const lineLayer = (name, values, color, labelPos) => ({ type: pres.charts.LINE, data: [{ name, labels, values }],
-  options: { chartColors: [color], lineSize: 3, lineDataSymbol: "circle", lineDataSymbolSize: 8,
-    showValue: true, dataLabelPosition: labelPos, dataLabelFormatCode: "0.00", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt", dataLabelColor: H.dk1 } });
-s.addChart([
-  lineLayer("Trained on clean signals", cleanTrained, H.accent5, "b"),
-  lineLayer("Trained with noise added", noiseTrained, H.accent2, "t"),
-], chartStyle({ x: 0.4, y: 1.4, w: 5.9, h: 3.7,
-  valAxisMinVal: 0.6, valAxisMaxVal: 0.95, valAxisMajorUnit: 0.1, valAxisLabelFormatCode: "0.0",
-  showCatAxisTitle: true, catAxisTitle: "more noise →", catAxisTitleFontSize: 11, catAxisTitleColor: H.accent5, catAxisTitleFontFace: "+mn-lt",
-  showLegend: true, legendPos: "t", legendFontSize: 11, legendColor: H.dk1, objectName: "B2 noise curve" }));
-const last = SNR.length - 1;
-takeaways(s, 6.5, 1.45, 3.0, 3.6, [
-  `At the worst noise the clean-trained model drops to ${f2(cleanTrained[last])}`,
-  `Adding noise during training keeps it at ${f2(noiseTrained[last])}, and it loses nothing on clean signals`,
-  "Real recordings are noisy, so this matters in practice",
-]);
-s.addNotes([
-  "Say this: Hospital and wearable recordings are often noisy: loose electrodes, muscle movement, electrical hum. We asked whether the models still work then.",
-  "We added 8 kinds of realistic noise at 5 strengths. Left is a clean signal; moving right the noise gets stronger (0 dB means the noise is as loud as the heartbeat).",
-  "The grey line was trained only on clean signals: it falls as noise grows. The teal line saw noise during training: it stays almost flat and is just as good on clean signals.",
-  "If asked: this is the QRS width task on raw Lead II; heart rate barely drops either way, and the full grid per noise type is in the tables.",
-].join("\n"));
-
-// ---- A5 / B4 / B5: checking reports ----
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Results so far" });
-s.addText("Checking reports: fusion catches edited reports", { placeholder: "title" });
-caption(s, "B5: is this report edited to contradict the ECG? " + AUROC_NOTE);
-const B5 = "B5_contradiction_detection";
-const b5Bars = [
-  ["Signal only", "signal_resnet18_12lead_preprocessed", "signal"],
-  ["Report only", "text_bioclinicalbert", "report"],
-  ["Fusion (signal + report)", "multimodal_fusion_12lead", "fusion"],
+s.addText("Results: signal tasks", { placeholder: "title" });
+caption(s, "Test set, mean of 3 seeds. Lower error is better; F1 and AUPRC: 1.0 = perfect");
+const sig = (task, lead, metric, head) => score(task, `signal_resnet18_${lead}_raw`, metric, head);
+const sigPre = (task, lead, metric, head) => score(task, `signal_resnet18_${lead}_preprocessed`, metric, head);
+const measRows = [
+  ["Heart rate error (B1)", (l) => sig("B1_measurement_blind", l, "mae", "hr_bpm").toFixed(1) + " bpm"],
+  ["QRS duration error (B1)", (l) => sig("B1_measurement_blind", l, "mae", "qrs_ms").toFixed(1) + " ms"],
+  ["QTc error (B1)", (l) => sig("B1_measurement_blind", l, "mae", "qtc_ms").toFixed(1) + " ms"],
+  ["Beat detection F1 (A4)", (l) => f2(sigPre("A4_event_localization", l, "r_peak_f1"))],
 ];
-s.addChart(pres.charts.BAR, [{ name: "AUROC", labels: b5Bars.map((b) => b[0]), values: b5Bars.map((b) => score(B5, b[1], "auroc", "is_corrupted")) }],
-  chartStyle({ x: 0.4, y: 1.4, w: 4.9, h: 3.7, barDir: "col", barGapWidthPct: 70,
-    chartColors: b5Bars.map((b) => FAMILY[b[2]]), valAxisMinVal: 0.4, valAxisMaxVal: 1.05, valAxisMajorUnit: 0.1,
-    valAxisLabelFormatCode: "0.0", showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00",
-    showLegend: false, objectName: "B5 AUROC by input" }));
-const single = ["A5_cross_modal_verification", "B4_cross_modal_verification"].flatMap((task) =>
-  Object.keys(R.overall[task]).map((tier) => score(task, tier, "auroc", "y_match")));
-const spread = Math.max(...single.map((v) => Math.abs(v - 0.5)));
-card(s, 5.6, 1.45, 3.9, 3.6, "matching card");
-s.addText("Matching (A5, B4)", { x: 5.82, y: 1.6, w: 3.5, h: 0.35, fontSize: 14, bold: true, color: C.accent2, margin: 0, isTextBox: true });
+resultTable(s, ["Task", "Lead II", "12-lead"], measRows.map(([label, fn]) => [label, fn("lead2"), fn("12lead")]),
+  [-1, -1], { x: 0.5, y: 1.45, w: 5.6, colW: [2.6, 1.5, 1.5], rowH: 0.42 });
+const noisy = (regime) => R.b2_snr[`signal_resnet18_lead2_raw_${regime}`].qrs_label["0"];
+card(s, 6.4, 1.45, 3.1, 1.75, "noise card");
+s.addText("Heavy noise (B2, 0 dB)", { x: 6.6, y: 1.55, w: 2.7, h: 0.35, fontSize: 13, bold: true, color: C.text2, margin: 0, isTextBox: true });
 s.addText([
-  { text: `All ${single.length} single-view models score 0.50 (within ${spread.toFixed(3)})`, options: { bullet: true, breakLine: true } },
-  { text: "Expected: one view alone cannot tell whether two views belong to the same patient", options: { bullet: true, breakLine: true } },
-  { text: "It also shows the scan-style shortcut is gone", options: { bullet: true, breakLine: true } },
-  { text: "Fusion results for matching come next", options: { bullet: true } },
-], { x: 5.82, y: 2.05, w: 3.5, h: 2.9, fontSize: 13, color: C.text1, margin: 0, paraSpaceAfter: 8, valign: "top", isTextBox: true, objectName: "matching points" });
+  { text: `Trained on clean signals: ${f2(noisy("regime_1"))}`, options: { breakLine: true } },
+  { text: `Trained with added noise: ${f2(noisy("regime_2"))}`, options: { bold: true, color: H.accent2 } },
+], { x: 6.6, y: 1.95, w: 2.7, h: 0.9, fontSize: 13, color: C.text1, margin: 0, paraSpaceAfter: 6, valign: "top", isTextBox: true, objectName: "noise numbers" });
+s.addText("QRS class AUPRC, Lead II", { x: 6.6, y: 2.75, w: 2.7, h: 0.3, fontSize: 11, italic: true, color: H.accent5, margin: 0, isTextBox: true });
+s.addText("Measurement errors are a few ms against normal ranges of about 80–120 ms (QRS) and 350–450 ms (QTc), and 12 leads beat Lead II. Training with added noise keeps the model usable on very noisy signals.",
+  { x: 0.5, y: 3.85, w: 9.0, h: 0.9, fontSize: 14, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: "summary" });
 s.addNotes([
-  "Say this: In B5 we took real reports and changed one fact, like the heart rate, so the report disagrees with the ECG. The model has to spot the edited ones.",
-  "The signal alone cannot do it: it never sees the report. The report alone already gets most of them, because an edited report often reads oddly. Signal plus report catches almost all of them.",
-  "Right side: in A5 and B4 the model must say whether a recording, picture and report belong to the same patient. A model that sees only one of them has nothing to compare, so 0.50 is the correct answer, and it also proves the scan-style shortcut is fixed. The real test is fusion, which is training now.",
+  "B1: heart rate, QRS duration and QTc read from the raw signal alone; the number is the average absolute error.",
+  "A4: finding each R-peak; a beat counts if found within 10 ms (cleaned signal input).",
+  "B2: 8 kinds of noise added at 5 strengths; 0 dB means the noise is as strong as the ECG. One model was trained on clean signals only, the other with noise added during training.",
 ].join("\n"));
 
 // ================= 5. Now and next =================

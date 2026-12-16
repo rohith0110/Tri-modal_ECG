@@ -4854,9 +4854,12 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   `results/<task>.csv` by (task, tier), newest file wins, prints any copy that
   disagrees (none did); counts runs and evaluated setups per campaign.
 - `build_update_deck.js` now reads `results_summary.json` (only the running-jobs
-  list is typed by hand) and adds two results slides (user: keep it short and
-  plain): an AUROC table of inputs on A1 / A6 30-day death / B5, and a signal
-  table (B1 errors, A4 F1, B2 at 0 dB clean- vs noise-trained).
+  list is typed by hand) and adds five results slides: B1/A4, B2, A1 by input,
+  A6, B5 + A5/B4 matching. User kept these but asked for plain wording: titles
+  name the task, each result card is one or two sentences. Slides are ordered
+  by presenter (Aditya 1-5, Rohith 6-7, Anshika 8-11) and
+  `docs/progress_review/PRESENTATION_SCRIPT.md` is the spoken script with mic
+  handoffs and a short dataset primer for the team.
   Kept the user's own deck edits (two stat cards, no shortcut bullet, shorter
   running list); their "12-lead scan-like: Done" was not kept, R2 shows 9/15.
 - DGX queues unchanged since session 34 (account 1 44622 running C8).

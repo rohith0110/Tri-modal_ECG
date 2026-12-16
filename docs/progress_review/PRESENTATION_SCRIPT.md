@@ -5,14 +5,14 @@ on 2026-12-16. Each person speaks in one block, so the mic moves only twice.
 
 | Order | Who | Slides | Topic | About |
 |---|---|---|---|---|
-| 1 | Aditya | 1–5 | Project, progress, text and signal models, signal results | 5 min |
-| 2 | Rohith | 6–7 | Image models, the shortcut fix, results compared by input | 3 min |
+| 1 | Aditya | 1–3 | Project, progress, single-view models | 3 min |
+| 2 | Rohith | 4–7 | Signal results, image models, the shortcut fix, results compared by input | 5 min |
 | 3 | Anshika | 8–11 | Fusion models, report checking, what is next | 3 min |
 
 **Mic handoffs**
 
-- Aditya → Rohith, end of slide 5: *"That's the signal side. Rohith will now
-  compare all the inputs and talk about the image models."*
+- Aditya → Rohith, end of slide 3: *"That's where training stands. Rohith will
+  now take you through the results, starting with the signal models."*
 - Rohith → Anshika, end of slide 7: *"So far every model looks at one thing.
   Anshika will cover the fusion models, which look at everything together."*
 - Questions at the end: whoever owns the topic answers. If nobody is sure, say
@@ -103,10 +103,10 @@ Track A uses the hospital-linked ECGs. Track B uses the ECG alone.
 
 ---
 
-## Aditya: slides 1–5
+## Aditya: slides 1–3
 
-**Your part in one line:** what the project is, how far training has got, the
-text and signal models, and the signal results.
+**Your part in one line:** what the project is, how far training has got, and
+what the single-view models are.
 
 ### Slide 1: Title
 
@@ -136,6 +136,20 @@ text and signal models, and the signal results.
   choice changes."
 - "Almost everything here is done. The two 12-lead image rows are still being
   retrained; Rohith will explain why."
+- Hand the mic to Rohith (line above).
+
+**If they ask**
+
+- *Why Lead II?* "It's the single lead watches and monitors record. We wanted
+  to know how far one lead gets you."
+- *Why 3 seeds?* "To show the result isn't luck. The 3 runs agree closely."
+
+---
+
+## Rohith: slides 4–7
+
+**Your part in one line:** the signal results, the image models, a shortcut we
+caught and fixed, and how the different inputs compare.
 
 ### Slide 4: B1 measurements and A4 beat detection
 
@@ -157,22 +171,6 @@ text and signal models, and the signal results.
 - "The grey model was trained on clean signals only. It falls from 0.88 to
   0.73. The teal model saw noise during training. It stays at 0.86 and is just
   as good on clean signals."
-- Hand the mic to Rohith (line above).
-
-**If they ask**
-
-- *Why Lead II?* "It's the single lead watches and monitors record. We wanted
-  to know how far one lead gets you."
-- *Raw or filtered: which is better?* "It depends on the task. Raw is a bit
-  better for QTc, filtered for finding beats. Both are in our full tables."
-- *Why 3 seeds?* "To show the result isn't luck. The 3 runs agree closely."
-
----
-
-## Rohith: slides 6–7
-
-**Your part in one line:** the image models, a shortcut we caught and fixed,
-and how the different inputs compare.
 
 ### Slide 6: A1 diagnosis, results by input
 
@@ -203,6 +201,8 @@ and how the different inputs compare.
 
 **If they ask**
 
+- *Raw or filtered: which is better?* "It depends on the task. Raw is a bit
+  better for QTc, filtered for finding beats. Both are in our full tables."
 - *How did you know it was a shortcut?* "The image model scored well overall
   but at chance on clean pictures alone. That gap gave it away."
 - *Does the shortcut affect other results?* "No. Text and signal models never

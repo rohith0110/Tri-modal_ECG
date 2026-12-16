@@ -241,7 +241,7 @@ s.addText([
   { text: `F1 ${f2(rp12)} with 12 leads, ${f2(rp2)} with Lead II. A beat counts as found if it is within 10 ms.` },
 ], { x: 1.5, y: 3.88, w: 7.8, h: 0.95, fontSize: 14, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: "A4 result" });
 s.addNotes([
-  "Presenter: Aditya.",
+  "Presenter: Rohith.",
   "Big number = 12-lead error, small number = Lead II error. A4 uses the cleaned signal."
 ].join("\n"));
 
@@ -271,7 +271,7 @@ takeaways(s, 6.5, 1.45, 3.0, 3.6, [
   "0 dB = the noise is as strong as the ECG.",
 ]);
 s.addNotes([
-  "Presenter: Aditya.",
+  "Presenter: Rohith.",
   "Noise types: gaussian, baseline wander, powerline, muscle (EMG), electrode motion, lead dropout, gain drift, saturation."
 ].join("\n"));
 

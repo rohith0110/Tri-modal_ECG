@@ -4857,7 +4857,7 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   list is typed by hand) and adds five results slides: B1/A4, B2, A1 by input,
   A6, B5 + A5/B4 matching. User kept these but asked for plain wording: titles
   name the task, each result card is one or two sentences. Slides are ordered
-  by presenter (Aditya 1-5, Rohith 6-7, Anshika 8-11) and
+  by presenter (Aditya 1-3, Rohith 4-7, Anshika 8-11) and
   `docs/progress_review/PRESENTATION_SCRIPT.md` is the spoken script with mic
   handoffs and a short dataset primer for the team.
   Kept the user's own deck edits (two stat cards, no shortcut bullet, shorter

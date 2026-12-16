@@ -193,18 +193,34 @@ clean signals.
 
 **What it means:** This compares every type of input on one task, diagnosing
 5 heart conditions. Each bar is the average score over the 5 conditions. Also
-use this slide to explain the image models and the shortcut we fixed.
+use this slide to explain the image models and the scan-like mistake we fixed.
 
 **Say:** Before the results, a word on the image models. They look at the ECG
 as a picture, the way a doctor does. We used clean pictures and scan-like
 ones, because many hospitals only have their old ECGs on paper.
 
-We also caught a problem with the images. In the matching task, every
-scan-like picture happened to be a correct match. So a model could score well
-just by noticing the scan style, without checking anything. We fixed the data
-so scan-like pictures also show up in wrong pairs. Then we started retraining
-the 16 runs that used the old data. That's why two image rows on slide 3
-weren't finished.
+We also caught a mistake in our own data, and fixed it.
+
+One of our tasks is matching. We show the model an ECG picture and a report,
+and ask: do these two belong together? Some pairs are real. In the others we
+swapped in a different patient's report on purpose, so the answer is no.
+
+The mistake was in how the pictures were made. Every scan-like picture ended
+up in a real pair. Every wrong pair had a clean picture. So the model didn't
+have to read the ECG or the report at all. It could just think "scan-like
+picture, so it's a match" and be right most of the time.
+
+It's like a quiz where every true answer is printed in bold. You can score
+well without knowing anything, just by looking for bold text.
+
+We spotted it because the image model scored 0.75 overall, but only 0.50,
+which is a coin flip, when we tested it on clean pictures alone. So the score
+was coming from the picture style, not from the ECG.
+
+The fix was simple. Wrong pairs now get a scan-like picture half the time
+too, so the style gives nothing away. We set aside the 16 training runs that
+had learned from the old data and started them again. That's why two image
+rows on slide 3 aren't finished yet.
 
 Now the chart. This is diagnosis of 5 heart conditions, and each bar is how
 well one type of input does. The report gets 0.77. The picture gets up to
@@ -233,9 +249,9 @@ will now talk about the fusion models, which look at everything together.
 - *Raw or cleaned signal, which is better?* It depends on the task. Raw is a
   bit better for QTc and cleaned is better for finding beats. We have both in
   our full results.
-- *How did you find the shortcut?* The image model scored well overall, but
-  only 0.50 on clean pictures. That gap gave it away.
-- *Does the shortcut affect the other results?* No. The text and signal models
+- *Why not just drop the scan-like pictures?* Because many hospitals only have
+  paper ECGs, so the model needs to handle scans. We fixed the pairs instead.
+- *Does the mistake affect the other results?* No. The text and signal models
   never see the picture.
 - *Why do both report models score the same?* For diagnosis, understanding
   the words didn't beat just counting them.
@@ -275,7 +291,7 @@ sees both, gets 1.00.
 On the right are the matching tasks. The model has to say whether a signal, a
 picture and a report belong to the same ECG. All 16 models that see only one
 form get 0.50. That's what should happen, because with one form there's
-nothing to compare. It also shows the shortcut Rohith mentioned is really
+nothing to compare. It also shows the scan-like mistake Rohith mentioned is really
 gone. The fusion results for matching are still training.
 
 ### Slide 10 · Running now and next steps

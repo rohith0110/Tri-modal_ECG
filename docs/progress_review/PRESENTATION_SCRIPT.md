@@ -1,261 +1,300 @@
-# Phase 2 progress update: presentation script
+# Phase 2 progress update: script
 
-For `TriECG_Phase2_Update.pptx` (11 slides). All numbers match the deck built
-on 2026-12-16. Each person speaks in one block, so the mic moves only twice.
+This goes with `TriECG_Phase2_Update.pptx`, 11 slides. Each slide below has two
+parts. **What it means** is for you, so you understand the slide. **Say** is
+roughly what you say out loud. You don't have to say it word for word. Read it
+a few times and then say it your own way.
 
-| Order | Who | Slides | Topic | About |
-|---|---|---|---|---|
-| 1 | Aditya | 1–3 | Project, progress, single-view models | 3 min |
-| 2 | Rohith | 4–7 | Signal results, image models, the shortcut fix, results compared by input | 5 min |
-| 3 | Anshika | 8–11 | Fusion models, report checking, what is next | 3 min |
+Who presents what:
 
-**Mic handoffs**
+- **Aditya:** slides 1 to 3, about 3 minutes
+- **Rohith:** slides 4 to 7, about 5 minutes
+- **Anshika:** slides 8 to 11, about 3 minutes
 
-- Aditya → Rohith, end of slide 3: *"That's where training stands. Rohith will
-  now take you through the results, starting with the signal models."*
-- Rohith → Anshika, end of slide 7: *"So far every model looks at one thing.
-  Anshika will cover the fusion models, which look at everything together."*
-- Questions at the end: whoever owns the topic answers. If nobody is sure, say
-  *"We'll check and get back to you."* Do not guess numbers.
+The mic changes hands twice. Aditya passes it to Rohith after slide 3, and
+Rohith passes it to Anshika after slide 7. At question time, whoever presented
+that part answers. If you don't know an answer, say "We'll check and get back
+to you." Don't guess a number.
 
 ---
 
-## Read this first (all three)
+## Background for all three
 
-### The dataset (built in Phase 1)
+Read this once even if it isn't your part. People can ask anyone anything.
 
-- **800,035 ECGs from 161,352 patients**, from MIMIC-IV-ECG, a public hospital
-  ECG dataset. 749,112 pass our quality checks.
-- An ECG is a 10-second recording of the heart's electrical activity. A
-  standard ECG has **12 leads**: 12 views of the same heartbeat from different
-  angles. **Lead II** is one of them, and it is the kind of single lead a
-  smartwatch or bedside monitor records.
-- Every ECG comes in **three forms**, and that is what "tri-modal" means:
-  1. **Signal:** the raw numbers, 500 per second for each lead.
-  2. **Image:** the ECG drawn as a chart, the way a doctor sees it on paper.
-     We drew two versions: a clean one, and a **scan-like** one that looks like
-     a photocopied or scanned paper ECG.
-  3. **Report:** the short written text that comes with each ECG.
-- About **468,000 ECGs are linked to a hospital stay**, so for those we also
-  know diagnoses, lab results, and whether the patient died or came back to
-  hospital.
-- Patients are split **70 / 10 / 20** into training, validation and test. A
-  patient is in only one group, so every test score is on people the model
-  has never seen.
+### What we built in Phase 1
+
+We took a public hospital ECG dataset called MIMIC-IV-ECG. It has 800,035 ECGs
+from 161,352 patients. An ECG is a 10-second recording of the heart's
+electrical signal. A normal hospital ECG records the heart from 12 angles,
+and each angle is called a lead. Lead II is one of those 12. It's the kind of
+single lead a smartwatch or a bedside monitor records.
+
+For every ECG we have it in three forms. That's why the project is called
+tri-modal.
+
+1. The **signal**, which is the raw recording as numbers.
+2. An **image**, which is the ECG drawn as a chart, like the paper printout a
+   doctor looks at. We made a clean version and a "scan-like" version that
+   looks like a photocopied paper ECG.
+3. The **report**, which is the short text written for that ECG.
+
+About 468,000 of the ECGs are linked to a hospital stay. For those we also
+know the diagnoses, lab results, and whether the patient died or came back to
+hospital later.
+
+We split the patients into three groups. 70% are used for training, 10% for
+checking during training, and 20% for the final test. A patient is only ever
+in one group, so every test score is on patients the model has never seen.
 
 ### The 12 tasks
 
-Track A uses the hospital-linked ECGs. Track B uses the ECG alone.
+The A tasks use the hospital-linked ECGs. The B tasks only need the ECG.
 
-| Task | In plain words |
-|---|---|
-| A1 | Diagnose 5 conditions: heart attack, AF/flutter, conduction disorder, heart failure, dangerous ventricular rhythms |
-| A2 | Read heart rate, QRS width and QTc (hospital-linked ECGs) |
-| A3 | Guess whether lab values (potassium, sodium, calcium, magnesium, creatinine, lactate) are abnormal |
-| A4 | Find where each heartbeat is |
-| A5 | Do this signal, image and report belong to the same ECG? |
-| A6 | Will the patient die, or come back to hospital, within 30 or 90 days? |
-| B1 | Same as A2, on all ECGs |
-| B2 | Same as B1, with noise added to the signal |
-| B3 | Find where in the 10 seconds an event happens |
-| B4 | Same as A5, on all ECGs |
-| B5 | Spot a report that was edited to contradict its ECG |
-| B6 | All results split by how hard the case is |
+- **A1** Diagnose 5 heart conditions: heart attack, AF, conduction problems,
+  heart failure and dangerous fast rhythms.
+- **A2** Read heart rate, QRS width and QTc from the signal (hospital patients).
+- **A3** Guess whether blood test values like potassium or sodium are abnormal.
+- **A4** Find where each heartbeat is in the recording.
+- **A5** Check whether a signal, an image and a report belong to the same ECG.
+- **A6** Predict death or a return to hospital within 30 or 90 days.
+- **B1** Same as A2, but on all ECGs.
+- **B2** Same as B1, but with noise added to the signal.
+- **B3** Find where in the 10 seconds a certain event happens.
+- **B4** Same as A5, but on all ECGs.
+- **B5** Spot a report that was edited so it no longer matches its ECG.
+- **B6** Break all results down by how hard the case is.
 
 ### The models
 
-- **Signal model:** a ResNet-18 that reads the raw numbers. Trained from scratch.
-- **Image model:** a ResNet-50 that already knew everyday photos (ImageNet)
-  and was then trained on ECG pictures.
-- **Report models:** TF-IDF, which just counts words, and BioClinicalBERT, a
-  language model already trained on hospital notes.
-- **Fusion model:** each form is read by its own model, their outputs are
-  joined, and a small network makes one decision. A second version leaves the
-  report out, because a report sometimes states the diagnosis directly.
-- **Embedding similarity:** a simple comparison model that checks whether the
-  three forms "look alike". Fusion has to beat it.
+There's one model for each form. The signal model is a ResNet-18 that we
+trained from scratch. The image model is a ResNet-50 that was already trained
+on normal photos, and we trained it further on ECG pictures. For reports we
+used two models. TF-IDF just counts which words appear. BioClinicalBERT is a
+language model that has already read a lot of hospital notes.
+
+The **fusion** model looks at all three forms together. Each form goes through
+its own model, the outputs are joined, and a small network makes one
+decision. We also train a version without the report, because the report
+sometimes just states the diagnosis.
 
 ### How we train and test
 
-- **104 model setups** (task × model type), each trained **3 times** with
-  different random starts (seeds 42, 123, 456): **312 training runs**. If the
-  3 runs agree, the result is not luck.
-- During training we check the model on the validation patients after every
-  pass through the data. When it stops improving for 5 passes, we stop and
-  keep the best version.
-- Scores are on the **test patients only**, averaged over the 3 runs, with 95 %
-  confidence intervals.
-- Everything runs on the university **DGX server** (A100 GPUs) across three
-  accounts. A job is cut off after 7 days, so models save their progress and
-  the next job continues from there.
+We have 104 different model setups. Each one is trained 3 times with a
+different random starting point, called a seed. That's 312 training runs. If
+all 3 runs give about the same score, we know the result isn't luck.
 
-### Words you will hear
+While a model trains, we keep checking it on the checking group. When it stops
+getting better for 5 rounds, we stop and keep the best version. Then we test it
+once on the test patients.
 
-| Word | Meaning |
-|---|---|
-| AUROC | Can the model rank positive cases above negative ones? 0.5 = chance, 1.0 = perfect |
-| AUPRC | Similar, but focused on how well the model finds the positive cases. 1.0 = perfect |
-| F1 | Balance of "found the right things" and "no false alarms". 1.0 = perfect |
-| Error (MAE) | Average size of the mistake, in the measurement's own unit |
-| Seed | The random starting point of a training run |
-| Preprocessed vs raw | Signal after filtering out noise vs the signal as recorded |
-| dB (noise) | Signal-to-noise ratio. 30 dB = light noise; 0 dB = noise as strong as the ECG |
+Everything runs on the university's DGX server, which has A100 GPUs. A job
+there can only run for 7 days. Our jobs save their progress, and the next job
+picks up from where the last one stopped.
 
----
+### The scores on the slides
 
-## Aditya: slides 1–3
-
-**Your part in one line:** what the project is, how far training has got, and
-what the single-view models are.
-
-### Slide 1: Title
-
-- "We are Anshika, Rohith and Aditya. Our project is TriECG-Truth."
-- "In Phase 1 we built a dataset where every ECG comes in three forms: the
-  signal, a picture of it, and the written report. In Phase 2 we train models
-  on each form, and on all three together, and test them on 12 tasks."
-- "This update covers training and the first results."
-
-### Slide 2: Training progress at a glance
-
-- "We have 104 model setups. Each is trained 3 times with different random
-  starts, so 312 training runs in total."
-- "256 of the 312 runs are done, and 79 of the 104 setups are fully
-  evaluated on the test patients."
-- "The text, signal and Lead II image models are finished. The fusion models
-  are training now."
-
-### Slide 3: Single-view models
-
-- "Single-view means the model sees one form only: the report, the signal or
-  the picture."
-- "Text models read only the report. We tried a simple one that counts words
-  and BioClinicalBERT, which understands medical language."
-- "Signal models read the raw recording. We trained them on Lead II alone and
-  on all 12 leads, on both the filtered and the raw signal, to see what each
-  choice changes."
-- "Almost everything here is done. The two 12-lead image rows are still being
-  retrained; Rohith will explain why."
-- Hand the mic to Rohith (line above).
-
-**If they ask**
-
-- *Why Lead II?* "It's the single lead watches and monitors record. We wanted
-  to know how far one lead gets you."
-- *Why 3 seeds?* "To show the result isn't luck. The 3 runs agree closely."
+- **AUROC:** 0.5 means the model is basically guessing. 1.0 means it's always
+  right. Most of our results use this.
+- **AUPRC:** a similar score. 1.0 is perfect.
+- **F1:** used for finding heartbeats. 1.0 means every beat found and no false
+  ones.
+- **Error:** how far off a measurement is on average, in its own unit (beats
+  per minute or milliseconds).
+- **dB:** how strong the noise is. 30 dB is a little noise. 0 dB means the
+  noise is as strong as the heartbeat itself.
 
 ---
 
-## Rohith: slides 4–7
+## Aditya: slides 1 to 3
 
-**Your part in one line:** the signal results, the image models, a shortcut we
-caught and fixed, and how the different inputs compare.
+### Slide 1 · Title
 
-### Slide 4: B1 measurements and A4 beat detection
+**Say:** Hi, we're Anshika, Rohith and Aditya, and our project is
+TriECG-Truth. In Phase 1 we built a dataset where every ECG comes in three
+forms: the raw signal, a picture of it, and the written report. In Phase 2 we
+train models on each of these and on all three together, and we test them on
+12 tasks. Today we'll show how far the training has got and our first
+results.
 
-- "First we checked the basics: can the model read the standard measurements
-  straight from the signal?"
-- "With 12 leads the heart rate is off by 1.1 beats per minute on average,
-  the QRS width by 3.3 milliseconds and the QTc by 5.5 milliseconds. The small
-  numbers under each are for Lead II alone: always a bit worse."
-- "The grey text under each card is the normal range, so you can see the errors are small."
-- "At the bottom, A4: finding each heartbeat. The score is 0.91 with 12 leads
-  and 0.83 with Lead II."
+### Slide 2 · Training progress at a glance
 
-### Slide 5: B2 noise robustness
+**What it means:** 104 setups, each trained 3 times, gives 312 runs. "Done"
+means the model is trained and has made its predictions on the test patients.
+"Evaluated" means we've also calculated the final scores.
 
-- "Real recordings are often noisy: a loose electrode, muscle movement,
-  electrical hum. We added 8 kinds of noise at 5 strengths."
-- "Left is clean; moving right the noise gets stronger. At 0 dB the noise is
-  as strong as the heartbeat."
-- "The grey model was trained on clean signals only. It falls from 0.88 to
-  0.73. The teal model saw noise during training. It stays at 0.86 and is just
-  as good on clean signals."
+**Say:** We have 104 model setups, and each one is trained 3 times, so 312
+training runs in total. 256 of them are done. For 79 of the 104 setups we
+also have the final test scores. The text, signal and Lead II image models are
+finished. The fusion models, which use all three forms together, are training
+right now.
 
-### Slide 6: A1 diagnosis, results by input
+### Slide 3 · Single-view models
 
-- Start with the image models: "Image models look at the ECG as a picture,
-  the way a doctor does. We used clean pictures and scan-like ones, because
-  many hospitals only have paper ECGs."
-- Then the shortcut: "We caught one problem. In the matching task, every
-  scan-like picture happened to be a correct match, so a model could score
-  well just by noticing the scan style. We fixed the data so scan-like
-  pictures also appear in wrong pairs, and we're retraining the 16 runs that
-  used the old data. That's why two image rows on slide 3 were not finished."
-- Then the chart: "This compares every input on A1, diagnosing 5 heart
-  conditions. Each bar is the average score over the 5."
-- "The report scores 0.77, the picture 0.80, and the 12-lead signal is
-  highest at 0.83. 12 leads beat Lead II for both pictures and signals."
-- "The fusion model, which Anshika covers next, scores 0.81. So it does not
-  beat the signal alone yet."
+**What it means:** "Single-view" means the model only sees one form. Green
+means finished. Orange means still running. Two image rows are orange because
+those runs had to be redone. Rohith explains why.
 
-### Slide 7: A6 risk, death and readmission
+**Say:** These are the models that only look at one thing. The text models
+read only the report. We tried a simple one that counts words and a bigger one
+called BioClinicalBERT that understands medical language. The signal models
+read the raw recording. We trained them on just Lead II, which is what a watch
+records, and on all 12 leads. We also tried the signal as it was recorded and
+after cleaning up the noise. Almost all of this is done. The two 12-lead image
+rows are still being retrained, and Rohith will explain why.
 
-- "A6 asks: from one ECG, can we tell whether a patient will die, or come back
-  to hospital, within 30 days?"
-- "For death, yes: up to 0.80 with the 12-lead signal."
-- "For readmission, no input does much better than chance, 0.53 to 0.56. That
-  makes sense: coming back to hospital depends on many things the heart
-  recording cannot show."
-- Hand the mic to Anshika (line above).
+**Pass the mic:** That's where the training is. Rohith will now go through
+the results, starting with the signal models.
 
-**If they ask**
+**If someone asks:**
 
-- *Raw or filtered: which is better?* "It depends on the task. Raw is a bit
-  better for QTc, filtered for finding beats. Both are in our full tables."
-- *How did you know it was a shortcut?* "The image model scored well overall
-  but at chance on clean pictures alone. That gap gave it away."
-- *Does the shortcut affect other results?* "No. Text and signal models never
-  see the picture, so their results stand."
-- *Why do the two report models score the same?* "On this task, understanding
-  the words did not beat counting them."
+- *Why Lead II?* It's the single lead a watch or a hospital monitor records.
+  We wanted to see how well one lead does compared to all 12.
+- *Why train everything 3 times?* So we know a result isn't luck. The 3 runs
+  give very close scores.
 
 ---
 
-## Anshika: slides 8–11
+## Rohith: slides 4 to 7
 
-**Your part in one line:** the fusion models, what they already show, and
-what is left.
+### Slide 4 · B1 measurements and A4 beat detection
 
-### Slide 8: Fusion models
+**What it means:** Doctors read a few standard numbers off every ECG. Heart
+rate. QRS width, which is how long one beat takes to spread through the heart.
+QTc, which is how long the heart takes to reset between beats. Here the model
+reads them straight from the signal. The big number is the average error with
+12 leads. The smaller one is with Lead II only. The bottom box is about
+finding each heartbeat.
 
-- "Fusion models look at the signal, the picture and the report together. The
-  main question of the project is whether that beats looking at one form."
-- "Each form is read by its own model, their outputs are joined, and one small
-  network makes the decision."
-- "We also train a version without the report, because the report sometimes
-  states the diagnosis outright. That version shows what the model learns from
-  the heartbeat itself."
-- "The 12-lead fusion runs for diagnosis, labs and risk are trained. The rest
-  are training now. These runs are the slowest, several days each."
+**Say:** First we checked the basics. Can the model read the standard numbers
+a doctor reads, just from the signal? With all 12 leads, the heart rate is off
+by about 1 beat per minute. The QRS width is off by about 3 milliseconds and
+the QTc by about 5. With only Lead II it's a bit worse every time. For
+comparison, a normal QRS is under 120 milliseconds, so these errors are small.
+At the bottom is finding each heartbeat. The model scores 0.91 with 12 leads
+and 0.83 with Lead II, where 1 would mean every beat found with no false ones.
 
-### Slide 9: B5 edited reports and A5/B4 matching
+### Slide 5 · B2 noise robustness
 
-- "In B5 we took real reports and changed one fact, like the heart rate, so
-  the report contradicts its ECG. The model has to find the edited ones."
-- "The signal alone can't, 0.50, because it never sees the report. The report
-  alone finds most, 0.98. Fusion, signal plus report, gets 1.00."
-- "On the right, A5 and B4: do this signal, picture and report belong to the
-  same ECG? All 16 single-input models score 0.50. That's expected: with only
-  one input there is nothing to compare. It also confirms the shortcut Rohith
-  explained is gone. Fusion results for matching are still training."
+**What it means:** Real recordings get noisy, from a loose electrode, muscle
+movement or electrical hum. We added 8 kinds of noise at different strengths.
+Left is no noise and right is the most noise. Grey is a model trained only on
+clean signals. Green is a model that also saw noisy signals while training.
 
-### Slide 10: Running now and next steps
+**Say:** Real ECGs are often noisy. A loose electrode or the patient moving
+can mess up the recording. So we added 8 kinds of noise, from light on the
+left to very heavy on the right. At 0 dB the noise is as strong as the
+heartbeat. The grey line is a model trained only on clean signals. It drops
+from 0.88 to 0.73 as the noise gets worse. The green line is a model that saw
+noisy signals during training. It stays at 0.86, and it's just as good on
+clean signals.
 
-- Left: "This is what's on the DGX right now: mostly fusion runs."
-- Right: "Next we finish the last 56 training runs, evaluate the remaining 25
-  setups, run the statistical tests and final checks, and write the paper."
+### Slide 6 · A1 diagnosis, results by input
 
-### Slide 11: Thank you
+**What it means:** This compares every type of input on one task, diagnosing
+5 heart conditions. Each bar is the average score over the 5 conditions. Also
+use this slide to explain the image models and the shortcut we fixed.
 
-- "Thank you. We're happy to take questions."
+**Say:** Before the results, a word on the image models. They look at the ECG
+as a picture, the way a doctor does. We used clean pictures and scan-like
+ones, because many hospitals only have their old ECGs on paper.
 
-**If they ask**
+We also caught a problem with the images. In the matching task, every
+scan-like picture happened to be a correct match. So a model could score well
+just by noticing the scan style, without checking anything. We fixed the data
+so scan-like pictures also show up in wrong pairs. Then we started retraining
+the 16 runs that used the old data. That's why two image rows on slide 3
+weren't finished.
 
-- *Why doesn't fusion beat the signal yet?* "These are the first fusion
-  results, 12-lead only. The Lead II fusion runs and the comparison model are
-  still training, and they'll show whether combining needs a better method."
-- *What if fusion never wins?* "That's still a useful result for the field: it
-  says combining these forms needs better methods."
-- *When will it finish?* Don't give a date: "It's queued and runs
-  automatically. Fusion results come next."
+Now the chart. This is diagnosis of 5 heart conditions, and each bar is how
+well one type of input does. The report gets 0.77. The picture gets up to
+0.80. The 12-lead signal is the best at 0.83. Using all 12 leads is better
+than one lead, for both pictures and signals. The fusion model, which Anshika
+will explain, gets 0.81. So for now it doesn't beat the signal on its own.
+
+### Slide 7 · A6 risk, death and readmission
+
+**What it means:** From one ECG, can we tell if a patient will die or come
+back to hospital within 30 days? Red bars are death and grey bars are coming
+back to hospital.
+
+**Say:** This one asks if a single ECG can warn us that a patient is at risk.
+The red bars are death within 30 days. The grey bars are coming back to
+hospital within 30 days. For death, the ECG does help. The 12-lead signal gets
+0.80. For coming back to hospital, every input is close to guessing, between
+0.53 and 0.56. That's not surprising, because whether someone comes back
+depends on a lot of things an ECG can't show.
+
+**Pass the mic:** So far every model looks at one thing at a time. Anshika
+will now talk about the fusion models, which look at everything together.
+
+**If someone asks:**
+
+- *Raw or cleaned signal, which is better?* It depends on the task. Raw is a
+  bit better for QTc and cleaned is better for finding beats. We have both in
+  our full results.
+- *How did you find the shortcut?* The image model scored well overall, but
+  only 0.50 on clean pictures. That gap gave it away.
+- *Does the shortcut affect the other results?* No. The text and signal models
+  never see the picture.
+- *Why do both report models score the same?* For diagnosis, understanding
+  the words didn't beat just counting them.
+
+---
+
+## Anshika: slides 8 to 11
+
+### Slide 8 · Fusion models
+
+**What it means:** Fusion is the main point of the project. It checks whether
+looking at all three forms together beats looking at one. The table shows how
+far the fusion training has got.
+
+**Say:** The main question in our project is whether looking at the signal,
+the picture and the report together does better than looking at just one. The
+fusion models answer that. Each form goes through its own model. Then we join
+what they found and one small network makes the final decision. We also train
+a version without the report, because sometimes the report just says the
+diagnosis directly, and we want to see what the model learns from the heartbeat
+alone. The 12-lead fusion runs for diagnosis, lab tests and risk are trained.
+The rest are training now. These are the slowest runs, several days each.
+
+### Slide 9 · B5 edited reports and A5/B4 matching
+
+**What it means:** In B5 we took real reports and changed one fact, like the
+heart rate, so the report no longer matches the ECG. The model has to find
+these edited reports. On the right, A5 and B4 are the matching tasks: does
+this signal, picture and report belong to the same ECG?
+
+**Say:** For B5, we took real reports and changed one fact, like the heart
+rate, so the report no longer matches the ECG. Then the model has to find the
+edited ones. The signal on its own gets 0.50, which is guessing, because it
+never sees the report. The report on its own already gets 0.98. Fusion, which
+sees both, gets 1.00.
+
+On the right are the matching tasks. The model has to say whether a signal, a
+picture and a report belong to the same ECG. All 16 models that see only one
+form get 0.50. That's what should happen, because with one form there's
+nothing to compare. It also shows the shortcut Rohith mentioned is really
+gone. The fusion results for matching are still training.
+
+### Slide 10 · Running now and next steps
+
+**Say:** On the left is what's running on the DGX right now, mostly fusion
+models. On the right is what's left. We need to finish the last 56 training
+runs and get test scores for the last 25 setups. Then we run the statistical
+tests and final checks, and write the paper.
+
+### Slide 11 · Thank you
+
+**Say:** That's our update. Thank you, and we're happy to take questions.
+
+**If someone asks:**
+
+- *Why doesn't fusion beat the signal yet?* These are only the first fusion
+  results, for 12 leads. The Lead II fusion and the comparison models are
+  still training, and they'll tell us more.
+- *What if fusion never wins?* That's still a useful finding. It would mean
+  combining these forms needs better methods.
+- *When will it be done?* Don't give a date. Say it's queued and running on
+  its own, and the fusion results come next.

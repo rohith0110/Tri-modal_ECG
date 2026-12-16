@@ -4,7 +4,15 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-16 ~00:45 IST (session 34, `data-laptop`)
+- **Last updated:** 2026-12-16 ~10:00 IST (session 35, `data-laptop`)
+- **SESSION 35: R2 at 256 / 312 runs trained, 79 / 104 setups evaluated.** The
+  progress deck now shows first results; `docs/progress_review/collect_results.py`
+  regenerates `results_summary.json` from R2 and `build_update_deck.js` reads it.
+  **Worth checking:** B2 preprocessed-input tiers drop from clean (0.87) to 30 dB
+  (0.72) on QRS macro AUPRC while raw-input tiers do not (0.88 -> 0.88); the
+  `snr_db=-1` rows may be a different row set from the corrupted ones. The deck
+  charts raw input only. A1 12-lead fusion (0.81 mean AUROC) is below the 12-lead
+  signal alone (0.83).
 - **SESSION 34: TWO MONTHS QUEUED UNATTENDED (decision 31, user, 2026-12-16;
   the user is off campus until about mid-February).** Nothing needs a person
   until then. Code `860d997` on every DGX checkout.
@@ -4839,3 +4847,15 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   `campaign_chain.sbatch` (`860d997`); both tested against a scratch R2 prefix
   on account 2. Handover of campaign 8 runs 12-29 06:00 IST.
 - Copied `ecg_env` (and account 3's `bin/`) off account 1 before its purge.
+
+### Session 35 — 2026-12-16 — `data-laptop`: results in the progress deck
+
+- Added `docs/progress_review/collect_results.py`: unions every R2 prefix's
+  `results/<task>.csv` by (task, tier), newest file wins, prints any copy that
+  disagrees (none did); counts runs and evaluated setups per campaign.
+- `build_update_deck.js` now reads `results_summary.json` (only the running-jobs
+  list is typed by hand) and adds five results slides: A1 by input, A6 death vs
+  readmission, B1/A4 measurement error, B2 noise curve, B5 plus A5/B4 matching.
+  Kept the user's own deck edits (two stat cards, no shortcut bullet, shorter
+  running list); their "12-lead scan-like: Done" was not kept, R2 shows 9/15.
+- DGX queues unchanged since session 34 (account 1 44622 running C8).

@@ -4,7 +4,26 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-16 ~10:00 IST (session 35, `data-laptop`)
+- **Last updated:** 2026-12-17 ~23:15 IST (session 36, `data-laptop`)
+- **SESSION 36 (status check, nothing submitted or changed on the DGX): R2 at
+  259 / 312 runs, 79 / 104 setups evaluated.** New since session 35: C12 A1
+  `multimodal_fusion_notext_lead2` 456, A3 `multimodal_fusion_lead2` 42 and 123.
+  - **dgxb was rebooted 12-17 20:54** (jobs killed 20:00:32, node back 21:20).
+    It ended 44622, 45817 and 47221 early; the next link of each chain took
+    over and **every run resumed from `checkpoint_last`**. One link used up per
+    chain. The dgxa job (44633) was not touched.
+  - **Account 1:** 44623 RUNNING dgxa, C8 A5 `multimodal_fusion_12lead` 456,
+    epoch 7 of max 20, 96% through it. 47225 and handover 47226 (12-29) pending.
+  - **Account 2:** 44633 RUNNING dgxa, Q18 C2 B4 `12lead_clean` 123, epoch 9 of
+    max 30. 47227-47237 pending.
+  - **Account 3 chain A:** 47222 RUNNING dgxb, C13 A5 `fusion_lead2` 456, epoch
+    2 of max 20, 67% through it (resumed at batch 159844 of epoch 1, so the
+    session 33 check passes). 47238-47244 pending.
+  - **Account 3 chain B:** 47245 RUNNING dgxb, C12 A3 `fusion_lead2` 456:
+    training finished, writing test predictions. 47246-47252 pending.
+  - **Not a bug:** that run logs "loaded checkpoint_best from epoch 11" with
+    best epoch 5. `30_train.py` re-saves the best weights after thresholds and
+    `save_best` stamps the current epoch; read `val_metric_best_epoch` instead.
 - **SESSION 35: R2 at 256 / 312 runs trained, 79 / 104 setups evaluated.** The
   progress deck now shows first results; `docs/progress_review/collect_results.py`
   regenerates `results_summary.json` from R2 and `build_update_deck.js` reads it.
@@ -4863,3 +4882,9 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
   Kept the user's own deck edits (two stat cards, no shortcut bullet, shorter
   running list); their "12-lead scan-like: Done" was not kept, R2 shows 9/15.
 - DGX queues unchanged since session 34 (account 1 44622 running C8).
+
+### Session 36 — 2026-12-17 — `data-laptop`: status check after the dgxb reboot
+
+- Checked all three accounts over Tailscale and recounted R2 (259 / 312). Found
+  the dgxb reboot and confirmed from the stage logs that all runs resumed.
+- `results_summary.json` left at the 12-16 count so it still matches the deck.

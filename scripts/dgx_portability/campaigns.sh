@@ -651,8 +651,9 @@ eval_record_job() {
     printf '%s\n' "$3" >> "$(eval_marker "$1" "$2").jobs"
 }
 
-# campaign_complete <n> -- true when every run of the campaign has a complete
-# run_summary.json. Needs a python that can import campaign_runs.py.
+# campaign_complete <n> [<task>/<tier>] -- true when every run of the campaign
+# (or of that one unit) has a complete run_summary.json. Needs a python that can
+# import campaign_runs.py.
 campaign_complete() {
     local task tier seed config summary listed=0
     while read -r task tier seed config; do
@@ -660,7 +661,7 @@ campaign_complete() {
         listed=1
         summary="$RESULTS_ROOT/model_runs/$task/$tier/seed_$seed/run_summary.json"
         grep -q '"status": *"complete"' "$summary" 2>/dev/null || return 1
-    done < <(python3 "$PROJECT_ROOT/scripts/dgx_portability/campaign_runs.py" "$1")
+    done < <(python3 "$PROJECT_ROOT/scripts/dgx_portability/campaign_runs.py" "$1" ${2:+--unit "$2"})
     [ "$listed" = "1" ]
 }
 

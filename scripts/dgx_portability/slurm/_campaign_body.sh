@@ -111,6 +111,9 @@ stage() {
 if [ -n "${TRIMODAL_TASKS:-}" ]; then
     log "shard: this job runs only tasks -- $TRIMODAL_TASKS"
 fi
+if [ -n "${TRIMODAL_UNIT:-}" ]; then
+    log "unit: this job runs only -- $TRIMODAL_UNIT"
+fi
 # `on_demand` campaigns do not hold the val split while they train -- it does
 # not fit beside the training data (open question 16). The trainer stages it at
 # each epoch boundary and drops it again; see TRIMODAL_VAL_ON_DEMAND below.
@@ -226,7 +229,7 @@ while read -r task tier seed config; do
         status=1
         evaluated["$task|$tier"]="${evaluated["$task|$tier"]:-skipped}"
     fi
-done < <(python3 "$PROJECT_ROOT/scripts/dgx_portability/campaign_runs.py"              "$CAMPAIGN" ${TRIMODAL_TASKS:+--tasks $TRIMODAL_TASKS})
+done < <(python3 "$PROJECT_ROOT/scripts/dgx_portability/campaign_runs.py"              "$CAMPAIGN" ${TRIMODAL_TASKS:+--tasks $TRIMODAL_TASKS} ${TRIMODAL_UNIT:+--unit "$TRIMODAL_UNIT"})
 
 # ---- swap to the EVAL phase ------------------------------------------------
 # Training held train+val; evaluation needs the test split, and on a chunked

@@ -121,6 +121,10 @@ def main() -> int:
     parser.add_argument("--tasks", nargs="*", default=None, metavar="TASK",
                         help="only runs for these tasks (whole tasks only, so "
                              "all three seeds stay in one shard)")
+    # The smallest piece that can move between GPUs: one (task, tier), three
+    # seeds. campaign_chain.sbatch claims these one by one (`<n>:split`).
+    parser.add_argument("--unit", default=None, metavar="TASK/TIER",
+                        help="only the runs of this one task and arch tier")
     args = parser.parse_args()
 
     if args.table:
@@ -159,6 +163,12 @@ def main() -> int:
             parser.error(f"campaign {args.campaign} has no runs for: "
                          f"{', '.join(unknown)}. It has: {', '.join(sorted(known))}")
         runs = [r for r in runs if r[0] in set(args.tasks)]
+    if args.unit:
+        units = sorted({f"{task}/{tier}" for task, tier, _seed, _config in runs})
+        if args.unit not in units:
+            parser.error(f"campaign {args.campaign} has no unit {args.unit}. "
+                         f"It has: {', '.join(units)}")
+        runs = [r for r in runs if f"{r[0]}/{r[1]}" == args.unit]
     for task, tier, seed, config in runs:
         print(f"{task} {tier} {seed} {config}")
     return 0

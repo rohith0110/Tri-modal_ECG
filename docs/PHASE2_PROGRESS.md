@@ -4,8 +4,26 @@
 starting cold reads this first, works, then updates it before the session ends.
 `AGENTS.md` at the repo root enforces that loop.
 
-- **Last updated:** 2026-12-17 ~23:15 IST (session 36, `data-laptop`)
-- **SESSION 36 (status check, nothing submitted or changed on the DGX): R2 at
+- **Last updated:** 2026-12-17 ~23:50 IST (session 36, `data-laptop`)
+- **SESSION 36: QUEUE REBUILT, campaigns 13 and 8 now shared between GPUs
+  (decision 32). This replaces the session 34 queue below.** Code `2caf85f` on
+  all four checkouts. Two faults in the session 34 plan, both fixed:
+  1. Chain B would have finished C12 around 12-21, found C8 held by account 1
+     and C13 held by chain A, and used up all 7 links in seconds.
+  2. Account 2 holds empty run directories for C8, so `restore_handover` saw C8
+     as already started and would have skipped the copy, retraining the finished
+     A5 `fusion_12lead` 42 and 123. Only a checkpoint or summary counts now.
+  - **Account 1:** 44623 (running) -> 47225; handover 47226 on 12-29 06:00, and
+    a second try 47443 on 12-30 06:00 only if 47226 fails.
+  - **Account 2:** 44633 (running) -> 47227-47228 (C2) -> 47229-47232 (C10) ->
+    47441, 47444, 47446, 47448, 47450, 47452, 47454, 47456 (`8:split 13:split`).
+  - **Account 3 chain A:** 47222 (running) -> 47442, 47445, 47447, 47449, 47451,
+    47453, 47455, 47457, 47458 (`13:split 8:split`).
+  - **Account 3 chain B:** 47245 (running) -> 47459-47468 (`12 13:split 8:split`).
+  - Links reach late February even if every one is cut to 7 days. Claim
+    `campaign_13` is `hold`; its two A5 units are claimed for chain A.
+  - Still by hand: final evals 11/14 once every fusion eval is done.
+- **SESSION 36 status (12-17 23:12): R2 at
   259 / 312 runs, 79 / 104 setups evaluated.** New since session 35: C12 A1
   `multimodal_fusion_notext_lead2` 456, A3 `multimodal_fusion_lead2` 42 and 123.
   - **dgxb was rebooted 12-17 20:54** (jobs killed 20:00:32, node back 21:20).
@@ -1830,6 +1848,14 @@ split inherited and never re-split.
     cover it, accounts 2 and 3 have their own `ecg_env`, and campaign 8 moves
     off account 1 on 12-29 through `handover_campaign.sbatch` (claim `hold`,
     restored by whichever chain reaches it first). See the session 34 header.
+
+32. **Long campaigns are shared unit by unit (2026-12-17).** `<n>:split` in
+    `CAMPAIGNS` makes a chain claim one (task, arch tier) at a time, three seeds
+    together so one account can evaluate it. Claim files are
+    `claims/campaign_<n>__<task>__<tier>`; units are free only while the
+    whole-campaign claim is absent or `hold`. A job takes at most two units that
+    fail, and a job that fails within an hour waits two hours, so an outage does
+    not use up the queue. Test: `bash scripts/dgx_portability/slurm/test_campaign_chain.sh`.
 
 ## 5. Open questions
 
@@ -4888,3 +4914,9 @@ its `--pieces-only` path is what pre-flight 27468 exercises.
 - Checked all three accounts over Tailscale and recounted R2 (259 / 312). Found
   the dgxb reboot and confirmed from the stage logs that all runs resumed.
 - `results_summary.json` left at the 12-16 count so it still matches the deck.
+- Checked whether the queue really lasts two months; it did not (see the header).
+  Added unit claims, the restore fix and the outage wait, with
+  `test_campaign_chain.sh` (15 checks, PASS on the laptop and all three
+  accounts). Cancelled 19 pending links, submitted 27 plus a backup handover.
+  Running jobs were not touched. Account 3 has the GitHub remote `origin` now,
+  so pulls no longer depend on account 1.

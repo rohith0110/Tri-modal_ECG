@@ -73,16 +73,17 @@ cannot reach.
   2026-12-16 both checkouts symlink account 3's OWN copies,
   `~/ecg_env_own` and `~/bin_own` (account 2 likewise has `~/ecg_env_own`),
   because account 1 expires 2026-12-31 and its home is purged ~10 days later
-  (decision 31). They pull with `git pull --ff-only acct1 main`, which stops
-  working with that purge: switch the remote to GitHub then.
+  (decision 31). Pull with `git pull --ff-only origin main` (GitHub, added
+  2026-12-17); the old `acct1` remote stops working with that purge.
 - **Submit**, from the chain's own checkout:
   ```bash
   cd ~/se23ucse027_b     # or ~/se23ucse027 for chain A
   sbatch --partition=gpu_scholar --nodelist=dgxb --gres=gpu:a100:1 \
          --time=30-00:00:00 --job-name=chain_acct3b \
-         --export=ALL,CAMPAIGNS="10 4 13 8 7 3 15 12 9 6 5",TRIMODAL_HOME=$HOME/se23ucse027_b \
+         --export=ALL,CAMPAIGNS="12 13:split 8:split",TRIMODAL_HOME=$HOME/se23ucse027_b \
          scripts/dgx_portability/slurm/campaign_chain.sbatch
   ```
+  `<n>:split` shares a campaign with the other chains (decision 32).
   **`--time=30-00:00:00` must be on the command line**: the sbatch header
   says 7 days, and without the flag that wins (29723-29726 got 7 d, session
   23). Add `--dependency=afterany:<previous link>` for a follow-on link.
